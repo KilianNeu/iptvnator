@@ -28,7 +28,7 @@ on:
       - "package.json"
       - "pnpm-lock.yaml"
   push:
-    branches: [master]
+    branches: [master, firetv-build]
     paths:
       - "tv-shell/**"
       - ".github/workflows/build-tv-shell-apk.yml"
@@ -226,7 +226,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.create_release }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.create_release) || github.ref == 'refs/heads/firetv-build' }}
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
