@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.ConnectException;
 import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
@@ -49,6 +50,8 @@ public class HttpFetcher {
      * request thread: any other thread's allocation could fail and take the whole app down.
      */
     static final long MAX_BODY_BYTES = Math.min(64L * 1024 * 1024, Runtime.getRuntime().maxMemory() / 8);
+    /** Wire size of a catalogue read row by row ({@link CatalogSlimmer}): only its slim form is held. */
+    static final long MAX_CATALOG_WIRE_BYTES = 1024L * 1024 * 1024;
     private static final Charset UTF8 = Charset.forName("UTF-8");
 
     /** The body exceeds the cap (declared up front, or found while reading). */
@@ -62,14 +65,16 @@ public class HttpFetcher {
 
     private static final class EncodedBody extends FilterInputStream {
         private final long declared;
+        private final long limit;
         private final byte[] singleByte = new byte[1];
         private long count;
         private boolean eof;
         private IOException failure;
 
-        EncodedBody(InputStream in, long declared) {
+        EncodedBody(InputStream in, long declared, long limit) {
             super(in);
             this.declared = declared;
+            this.limit = limit;
         }
 
         @Override
@@ -83,7 +88,7 @@ public class HttpFetcher {
                 int read = super.read(buffer, offset, length);
                 if (read == -1) eof = true;
                 else count += read;
-                if (count > MAX_BODY_BYTES) throw new TooLargeException();
+                if (count > limit) throw new TooLargeException();
                 return read;
             } catch (IOException e) {
                 failure = e;
@@ -176,9 +181,22 @@ public class HttpFetcher {
     }
 
     Result get(String url, Map<String, String> headers, int timeoutMs, Cancellation cancellation) throws ProviderException {
+        return get(url, headers, timeoutMs, cancellation, null);
+    }
+
+    /**
+     * A movie or series catalogue, slimmed into {@code catalog} while it downloads. The result's
+     * body is null then; it holds the text when the provider did not answer with an array.
+     */
+    Result getCatalog(String url, Map<String, String> headers, int timeoutMs, Utf8Sink catalog) throws ProviderException {
+        return get(url, headers, timeoutMs, null, catalog);
+    }
+
+    private Result get(String url, Map<String, String> headers, int timeoutMs, Cancellation cancellation,
+                       Utf8Sink catalog) throws ProviderException {
         RequestProgress progress = new RequestProgress();
         try {
-            return fetch(url, headers, timeoutMs, progress, cancellation);
+            return fetch(url, headers, timeoutMs, progress, cancellation, catalog);
         } catch (ProviderException failure) {
             if (cancellation != null) cancellation.check();
             failure.initialResponded |= progress.initialResponded;
@@ -246,7 +264,7 @@ public class HttpFetcher {
     }
 
     private Result fetch(String url, Map<String, String> headers, int timeoutMs, RequestProgress progress,
-                         Cancellation cancellation) throws ProviderException {
+                         Cancellation cancellation, Utf8Sink catalog) throws ProviderException {
         Set<String> visited = new HashSet<String>();
         String current = url;
         for (int redirects = 0; ; redirects++) {
@@ -288,15 +306,21 @@ public class HttpFetcher {
                 String contentType = response.header("Content-Type");
                 // Declared size first: an oversized answer is refused before a byte of it is read.
                 long declared = response.contentLength();
-                if (declared > MAX_BODY_BYTES) throw tooLarge();
+                long wireLimit = catalog == null ? MAX_BODY_BYTES : MAX_CATALOG_WIRE_BYTES;
+                if (declared > wireLimit) throw tooLarge();
                 InputStream in = response.body();
                 String encoding = response.header("Content-Encoding");
                 encoding = encoding == null ? "" : encoding.toLowerCase(Locale.ROOT);
                 boolean gzip = encoding.contains("gzip");
                 boolean compressed = gzip || encoding.contains("deflate");
                 try {
-                    EncodedBody wire = compressed ? new EncodedBody(in, declared) : null;
+                    EncodedBody wire = compressed ? new EncodedBody(in, declared, wireLimit) : null;
                     if (wire != null) in = gzip ? new GZIPInputStream(wire) : new InflaterInputStream(wire);
+                    if (catalog != null) {
+                        String text = CatalogSlimmer.slim(new InputStreamReader(in, charsetOf(contentType)), catalog, MAX_BODY_BYTES);
+                        if (wire != null) wire.requireComplete();
+                        return new Result(status, text, contentType);
+                    }
                     byte[] body = readAll(in, compressed ? -1 : declared, MAX_BODY_BYTES);
                     if (wire != null) wire.requireComplete();
                     return new Result(status, new String(body, charsetOf(contentType)), contentType);

@@ -31,6 +31,16 @@ public class WebBackendTest {
             }
             throw new ProviderException(404, "Not Found");
         }
+
+        @Override
+        Result getCatalog(String url, Map<String, String> requestHeaders, int timeoutMs, Utf8Sink catalog) throws ProviderException {
+            Result whole = get(url, requestHeaders, timeoutMs);
+            try {
+                return new Result(200, CatalogSlimmer.slim(new java.io.StringReader(whole.body), catalog, 1 << 20), whole.contentType);
+            } catch (java.io.IOException e) {
+                throw HttpFetcher.mapNetworkError(e);
+            }
+        }
     }
 
     static Map<String, List<String>> query(String... keyValues) {
