@@ -814,6 +814,12 @@
         // that list's selected entry, else its first, instead of whichever entry is level with the
         // source: the Live TV rail icon sits beside the 4th category.
         if (next && exclude && (dir === 'left' || dir === 'right')) next = { el: listEntry(next.el, exclude) };
+        // Right from the category list leaves the panel. Beside a detail page the panel's own toolbar
+        // (Manage categories) is often nearer than anything of the page level with the category.
+        if (dir === 'right' && exclude) {
+            var beside = besideCategories(src, scope, exclude, next && next.el);
+            if (beside) next = { el: beside };
+        }
         // The header and the rail sit beside each other at the top-left corner, so Down from the
         // header or Right from the rail reaches the other bar before content further away (the
         // dashboard's first button is far below the header). Leaving one bar for the other
@@ -912,6 +918,22 @@
             }
         }
         return false;
+    }
+
+    /**
+     * Where Right from a category goes: a detail page is entered at its Play button; any other page
+     * keeps `next`, unless that never left the panel (or went up to the header), then the nearest
+     * control of the page. Null keeps `next`.
+     */
+    function besideCategories(src, scope, category, next) {
+        var panel = category.matches('.category-item,.category-all-row') && category.closest('app-workspace-context-panel');
+        var page = panel && document.querySelector('main');
+        if (!page || page.contains(panel) || (scope !== document && !scope.contains(page))) return null;
+        var play = page.querySelector('app-portal-detail-shell .play-btn');
+        if (play && qualifies(play)) return play;
+        if (next && !panel.contains(next) && !shellBar(next)) return null;
+        var found = findNext('right', src, page, category);
+        return found && found.el;
     }
 
     /** The row's main button (the channel itself), else the row. */
