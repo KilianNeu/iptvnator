@@ -20,7 +20,7 @@ trap 'rm -rf "$work"' EXIT
 generated="$work/generated"
 
 archive="ffmpeg-$ffmpeg_version.tar.xz"
-curl --fail --location --silent --show-error --retry 2 "https://ffmpeg.org/releases/$archive" -o "$work/$archive"
+curl --fail --location --silent --show-error --retry 6 --retry-delay 10 --retry-all-errors "https://ffmpeg.org/releases/$archive" -o "$work/$archive"
 (cd "$work" && printf '%s  %s\n' "$ffmpeg_sha256" "$archive" | shasum -a 256 --check)
 tar -xf "$work/$archive" -C "$work"
 ffmpeg="$work/ffmpeg-$ffmpeg_version"
@@ -30,10 +30,10 @@ package=androidx/media3/decoder/ffmpeg
 mkdir -p "$generated/java/$package" "$generated/assets/tvshell" "$generated/source"
 mv "$work/$archive" "$generated/source/"
 for name in FfmpegAudioDecoder FfmpegAudioRenderer FfmpegDecoderException FfmpegLibrary; do
-    curl --fail --location --silent --show-error --retry 2 "$upstream/java/$package/$name.java" \
+    curl --fail --location --silent --show-error --retry 6 --retry-delay 10 --retry-all-errors "$upstream/java/$package/$name.java" \
         -o "$generated/java/$package/$name.java"
 done
-curl --fail --location --silent --show-error --retry 2 "$upstream/jni/ffmpeg_jni.cc" -o "$work/ffmpeg_jni.cc"
+curl --fail --location --silent --show-error --retry 6 --retry-delay 10 --retry-all-errors "$upstream/jni/ffmpeg_jni.cc" -o "$work/ffmpeg_jni.cc"
 cp "$ffmpeg/COPYING.LGPLv2.1" "$generated/assets/tvshell/FFmpeg-LGPL-2.1.txt"
 
 build_abi() (
