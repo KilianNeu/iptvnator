@@ -344,11 +344,11 @@
                     }
                 </app-meta-chip>
             }
-            @if (info.rating_imdb) {
-                <app-meta-chip variant="rating"
-                    >★ {{ info.rating_imdb }}</app-meta-chip
-                >
-            }
+            <app-external-ratings
+                mediaType="movie"
+                [tmdbId]="info.tmdb_id"
+                [fallback]="info.rating_imdb"
+            />
             @if (isDownloaded()) {
                 <app-meta-chip variant="status">
                     {{ 'DOWNLOADS.OFFLINE' | translate }}

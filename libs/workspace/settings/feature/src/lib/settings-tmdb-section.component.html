@@ -207,6 +207,10 @@
         </div>
     </section>
 
+    @if (mdblistAvailable) {
+        <app-settings-mdblist-card />
+    }
+
     @if (ageRatingCountryControl; as countryControl) {
         <section class="settings-section">
             <div class="settings-card">

@@ -1,5 +1,6 @@
 import { MatDialog } from '@angular/material/dialog';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
+import { SettingsMdblistCardComponent } from './settings-mdblist-card.component';
 import { SettingsTmdbTransferDialogComponent } from './settings-tmdb-transfer-dialog.component';
 import { AgeRatingPresentationService } from '@iptvnator/services/age-rating';
 import {
@@ -21,6 +22,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslateModule } from '@ngx-translate/core';
 import {
+    MdblistRatingsService,
     TmdbApiService,
     TmdbCacheService,
 } from '@iptvnator/shared/tmdb-runtime';
@@ -47,6 +49,7 @@ type TmdbKeyTestState = 'idle' | 'testing' | 'success' | 'error';
         MatProgressSpinnerModule,
         MatSlideToggleModule,
         ReactiveFormsModule,
+        SettingsMdblistCardComponent,
         TranslateModule,
     ],
     templateUrl: './settings-tmdb-section.component.html',
@@ -103,6 +106,7 @@ export class SettingsTmdbSectionComponent {
     private readonly tmdbApi = inject(TmdbApiService);
     private readonly tmdbCache = inject(TmdbCacheService);
 
+    readonly mdblistAvailable = inject(MdblistRatingsService).isAvailable();
     readonly form = input.required<FormGroup>();
     readonly transferSaved = output<void>();
     readonly ageRatings = inject(AgeRatingPresentationService);

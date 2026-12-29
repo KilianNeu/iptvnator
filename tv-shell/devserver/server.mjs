@@ -209,6 +209,16 @@ export async function handleApi(req, res, url, allowedOrigins = PROVIDER_ORIGINS
         providerTargets.set(id, parsed.href);
         return json(res, 200, { targetId: id });
     }
+    if (req.method === 'POST' && path === '/mdblist') {
+        // MdblistRatings.java asks api.mdblist.com; here the key decides the canned answer.
+        const { apiKey, mediaType, tmdbId } = JSON.parse((await readBody(req)) || '{}');
+        if (apiKey !== 'good-key') return json(res, 200, { status: 'key' });
+        const value = mediaType === 'movie' && Number(tmdbId) > 0;
+        const ratings = value
+            ? [['tomatoes', 88], ['imdb', 7.4], ['metacritic', 71], ['letterboxd', 3.9], ['trakt', 74]]
+            : [];
+        return json(res, 200, { status: 'ok', ratings: ratings.map(([source, score]) => ({ source, value: score })) });
+    }
     if (req.method === 'POST' && path === '/connectivity-guard/reset') {
         await readBody(req);
         return json(res, 200, { reset: false });

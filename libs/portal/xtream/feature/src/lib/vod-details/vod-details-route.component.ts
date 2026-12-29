@@ -52,6 +52,7 @@ import {
     XtreamVodInfo,
     type ExternalPlayerName,
 } from '@iptvnator/shared/interfaces';
+import { ExternalRatingsComponent } from '../external-ratings.component';
 import { injectXtreamDetailNavigation } from '../xtream-detail-navigation';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
 import { VodDetailsMultiSourceUiService } from './vod-details-multi-source-ui.service';
@@ -98,6 +99,7 @@ import {
         PortalInlinePlayerComponent,
         AgeRatingChipComponent,
         CastCrewRowComponent,
+        ExternalRatingsComponent,
         DetailActionButtonComponent,
         DetailCreditsComponent,
         DetailIconButtonComponent,

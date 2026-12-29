@@ -126,6 +126,7 @@ public class WebBackend {
         if ("GET".equals(method) && path.equals("/parse-xml")) {
             return json(501, error("EPG (XMLTV) is not available in the TV shell", 501));
         }
+        if ("POST".equals(method) && path.equals("/mdblist")) return json(200, MdblistRatings.answer(fetcher, body));
         if ("GET".equals(method) && path.equals("/xtream")) return xtream(query);
         if ("GET".equals(method) && path.equals("/stalker")) return stalker(query);
         return json(404, error("Not found", 404));

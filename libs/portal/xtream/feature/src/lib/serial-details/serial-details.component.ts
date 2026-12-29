@@ -55,6 +55,7 @@ import {
     XtreamSerieEpisode,
     XtreamSerieInfo,
 } from '@iptvnator/shared/interfaces';
+import { ExternalRatingsComponent } from '../external-ratings.component';
 import { injectXtreamDetailNavigation } from '../xtream-detail-navigation';
 import {
     SerialDetailsPlaybackService,
@@ -99,6 +100,7 @@ import { XtreamDetailLoadErrorComponent } from '../xtream-detail-load-error/xtre
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         SeriesDetailTagsComponent,
+        ExternalRatingsComponent,
         CastCrewRowComponent,
         DetailActionButtonComponent,
         DetailActionsTemplateDirective,
