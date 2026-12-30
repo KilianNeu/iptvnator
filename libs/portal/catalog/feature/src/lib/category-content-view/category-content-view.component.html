@@ -59,12 +59,13 @@
                                 (click)="setMinRating(null)"
                                 [attr.aria-label]="
                                     'WORKSPACE.REFINE_CLEAR_RATING'
-                                        | translate: { value: rating }
+                                        | translate
+                                            : { value: ratingText(rating) }
                                 "
                             >
                                 <mat-icon>{{ appIcons.rating }}</mat-icon>
                                 <span class="refinement-chip-label">
-                                    {{ rating }}.0+
+                                    {{ ratingText(rating) }}+
                                 </span>
                                 <mat-icon iconPositionEnd>close</mat-icon>
                             </button>
@@ -210,7 +211,7 @@
                                     }}</span>
                                     @if (minRating(); as rating) {
                                         <span class="refine-rating-value"
-                                            >{{ rating }}.0+</span
+                                            >{{ ratingText(rating) }}+</span
                                         >
                                     }
                                 </button>
@@ -323,7 +324,12 @@
                                     >
                                     <span>{{
                                         'WORKSPACE.FILTER_RATING_MIN'
-                                            | translate: { value: threshold }
+                                            | translate
+                                                : {
+                                                      value: ratingText(
+                                                          threshold
+                                                      ),
+                                                  }
                                     }}</span>
                                 </button>
                             }

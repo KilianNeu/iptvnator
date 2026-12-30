@@ -67,6 +67,17 @@ using the embedded backend, so the server must allow the shell's origin:
 carries that account's local favorites, history and positions over. They are
 uploaded from each collection's own **Preview local … import**.
 
+### Finding something to watch
+
+This fork's home server also answers under `/ratings` (Home Assistant app, branch
+`ha-addon`): it stores MDBList ratings for every device, rates the reported
+titles in the background and keeps the list behind the dashboard's **For you**
+row. Without it a device asks MDBList itself. The catalog's rating filter and
+sort use MDBList's average, else the provider's rating. Movies and series marked
+with a language other than German or English are left out; **Settings → Metadata**
+switches that off. Trailers open in the device's YouTube app when it is installed.
+`tests/tv-discover.mjs` covers this against a running home server.
+
 ### Register with a QR code
 
 In Android, choose **Settings → Connectivity** and tap **Scan QR code** under

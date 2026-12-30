@@ -1,4 +1,5 @@
 import { filterByMinRating, getNumericRating } from './with-selection.feature';
+import { sharedRatingOf, sortByMode } from './with-selection-content.util';
 
 type RatingItem = Parameters<typeof getNumericRating>[0];
 
@@ -40,7 +41,9 @@ describe('with-selection rating helpers', () => {
 
         it('keeps only items at or above the threshold and drops unrated ones', () => {
             expect(
-                filterByMinRating(items, 7).map((i) => (i as { name: string }).name)
+                filterByMinRating(items, 7).map(
+                    (i) => (i as { name: string }).name
+                )
             ).toEqual(['A']);
         });
 
@@ -56,5 +59,25 @@ describe('with-selection rating helpers', () => {
             expect(filterByMinRating(items, null)).toBe(items);
             expect(filterByMinRating(items, 0)).toBe(items);
         });
+    });
+});
+
+describe('sharedRatingOf', () => {
+    const items = [
+        { title: 'A', rating: '9', tmdb: '1' },
+        { title: 'B', rating: '3', tmdb_id: 2 },
+        { title: 'C', rating: '8' },
+    ] as unknown as RatingItem[];
+    const ratingOf = sharedRatingOf((id) => ({ 1: 61, 2: 78 })[id] ?? 0);
+
+    it('filters and sorts by the MDBList average, else by the provider', () => {
+        const titles = (rows: RatingItem[]) => rows.map((row) => row.title);
+        expect(titles(filterByMinRating(items, 7.5, ratingOf))).toEqual([
+            'B',
+            'C',
+        ]);
+        expect(
+            titles(sortByMode(items, 'rating-desc', false, ratingOf))
+        ).toEqual(['C', 'B', 'A']);
     });
 });

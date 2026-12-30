@@ -46,6 +46,17 @@
             />
         }
 
+        <!-- Suggestions kept on the home server (TV shell of this fork) -->
+        @if (housePickCards().length > 0) {
+            <lib-dashboard-rail
+                [label]="housePicksLabel()"
+                [items]="housePickCards()"
+                [totalCount]="housePickCards().length"
+                [testId]="'dashboard-house-picks-rail'"
+                [reserveMetaLine]="true"
+            />
+        }
+
         <!-- Live favorites: no fallback. Recently watched live gets its own rail. -->
         @if (
             dashboardRails().liveFavorites &&

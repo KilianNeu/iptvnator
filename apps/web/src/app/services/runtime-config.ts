@@ -15,10 +15,30 @@ export function resolveBackendUrl(
 }
 
 export function getRuntimeBackendUrl(): string {
-    if (sourceConnection() && !globalThis.window?.electron) return sourceConnection()!.apiUrl;
+    const connection = sourceConnection();
+    if (
+        connection &&
+        !globalThis.window?.electron &&
+        !usesEmbeddedShellBackend()
+    )
+        return connection.apiUrl;
     return resolveBackendUrl(
         globalThis.window?.__IPTVNATOR_CONFIG__,
         AppConfig.BACKEND_URL
+    );
+}
+
+/**
+ * The TV shell's own page, served beside its embedded backend. A connected
+ * server only synchronizes there: the backend on the device trims catalogs
+ * to what it can hold and keeps provider requests off the server.
+ */
+export function usesEmbeddedShellBackend(): boolean {
+    return (
+        isAndroidShellRuntime() &&
+        !('HostedAccessApi' in window) &&
+        window.location.hostname === '127.0.0.1' &&
+        window.__IPTVNATOR_CONFIG__?.BACKEND_URL?.trim() === '/api'
     );
 }
 

@@ -47,6 +47,7 @@ import {
     DashboardSourceExpiryService,
     DashboardTrendingItem,
     DashboardTrendingService,
+    HousePicksService,
     GlobalRecentItem,
     getRecentLivePlaylistNavigation,
     getTitleMatchNavigation,
@@ -139,6 +140,7 @@ export class WorkspaceDashboardRailsComponent {
     private readonly shellActions = inject(WORKSPACE_SHELL_ACTIONS);
     private readonly settingsStore = inject(SettingsStore);
     private readonly sourceExpiry = inject(DashboardSourceExpiryService);
+    private readonly housePicks = inject(HousePicksService);
     readonly trendingService = inject(DashboardTrendingService);
     readonly recommendationsService = inject(DashboardRecommendationsService);
 
@@ -284,6 +286,34 @@ export class WorkspaceDashboardRailsComponent {
             .map((item) => this.toRecentlyAddedCard(item))
     );
 
+    readonly housePicksLabel = computed(() =>
+        this.settingsStore.language() === 'de' ? 'Für dich' : 'For you'
+    );
+    readonly housePickCards = computed<DashboardRailCard[]>(() =>
+        this.housePicks.items().map((pick) => {
+            const type = pick.mediaType === 'movie' ? 'movie' : 'series';
+            return {
+                id: `pick-${type}-${pick.tmdbId}`,
+                title: pick.title,
+                subtitle: [pick.score ? `${pick.score} %` : null, pick.reason]
+                    .filter(Boolean)
+                    .join(' · '),
+                imageUrl: pick.poster || undefined,
+                icon: type === 'movie' ? 'movie' : 'video_library',
+                contentType: type,
+                ...getTitleMatchNavigation({
+                    queryTitle: pick.title,
+                    playlistId: pick.playlistId,
+                    playlistName: '',
+                    categoryId: pick.categoryId,
+                    xtreamId: pick.xtreamId,
+                    type,
+                    trailingYear: null,
+                }),
+            };
+        })
+    );
+
     readonly trendingCards = computed<DashboardRailCard[]>(() => {
         this.languageTick();
         // isAvailable reads the TMDB settings signal — flipping the
@@ -360,6 +390,7 @@ export class WorkspaceDashboardRailsComponent {
     readonly railSkeletons = createDashboardRailSkeletons(this);
 
     constructor() {
+        void this.housePicks.load();
         // Re-entering the dashboard should pick up any DB-backed recent/favorite
         // changes made while viewing details, including newly backfilled
         // backdrops that do not change recency ordering.

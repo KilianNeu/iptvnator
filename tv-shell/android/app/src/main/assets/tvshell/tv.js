@@ -1625,6 +1625,13 @@
         };
     }
 
+    /** Trailers: the web view shows no picture on some sticks, the YouTube app does. */
+    api.openYoutube = function (videoId) {
+        if (!window.__tvShellYoutube || !/^[\w-]{6,20}$/.test(videoId)) return false;
+        native('openYoutube', videoId);
+        return true;
+    };
+
     /** Hand the current stream to an external Android player (VLC, ...). */
     api.openExternal = function () {
         var url = api.currentStreamUrl();

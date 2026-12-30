@@ -1,3 +1,7 @@
+import {
+    CONNECTION_KEY,
+    prepareSourceConnection,
+} from '@iptvnator/services/source-sync/connection';
 import { MdblistRatingsService, toRatings } from './mdblist-ratings.service';
 
 describe('MdblistRatingsService', () => {
@@ -98,5 +102,85 @@ describe('MdblistRatingsService', () => {
         expect(calls).toHaveLength(2);
         expect(service.score('movie', 1)).toBe(80);
         expect(service.score('movie', 3)).toBe(0);
+    });
+
+    describe('with the home server', () => {
+        const connection = {
+            apiUrl: 'http://home.test:4333/api',
+            instanceId: 'home',
+        };
+        let paths: string[];
+        const house = (answers: Record<string, unknown>) => {
+            globalThis.fetch = (async (url: string, init?: RequestInit) => {
+                const path = String(url).replace(
+                    'http://home.test:4333/ratings/',
+                    ''
+                );
+                paths.push(path);
+                calls.push(init?.body && JSON.parse(String(init.body)));
+                const body = answers[path.split('?')[0]];
+                if (!body) throw new TypeError('offline');
+                expect(path.startsWith('/api') || init?.headers).toBeTruthy();
+                return new Response(JSON.stringify(body));
+            }) as typeof fetch;
+        };
+        beforeEach(async () => {
+            paths = [];
+            localStorage.setItem(
+                'iptvnator:server-token:' +
+                    JSON.stringify([connection.apiUrl, 'home']),
+                'synthetic'
+            );
+            localStorage.setItem(CONNECTION_KEY, JSON.stringify(connection));
+            await prepareSourceConnection();
+        });
+        afterEach(async () => {
+            localStorage.clear();
+            await prepareSourceConnection();
+        });
+
+        it('shows shared scores without an own key and asks only for new ones', async () => {
+            house({
+                scores: { at: 5, scores: [[7, 81]] },
+                mdblist: { status: 'ok', scores: { 8: 62 } },
+            });
+            const service = new MdblistRatingsService();
+            await service.loadScores('movie', [7, 8]);
+            expect(service.score('movie', 7)).toBe(81);
+            expect(service.score('movie', 8)).toBe(62);
+            expect(service.knownScore('movie', 7)).toBe(81);
+            expect(calls[1]).toMatchObject({ tmdbIds: [8] });
+            await service.loadScores('movie', [7, 8]);
+            expect(paths).toEqual(['scores?type=movie&since=0', 'mdblist']);
+        });
+
+        it('falls back to the own backend when the server is off', async () => {
+            house({ '/api/mdblist': { status: 'ok', scores: { 8: 62 } } });
+            const service = new MdblistRatingsService();
+            service.saveApiKey('k');
+            await service.loadScores('movie', [8]);
+            expect(service.score('movie', 8)).toBe(62);
+            expect(paths.pop()).toBe('/api/mdblist');
+        });
+
+        it('reports a library once a day, in parts', async () => {
+            house({ titles: { ok: true } });
+            const service = new MdblistRatingsService();
+            const titles = Array.from({ length: 1001 }, (_, id) => ({
+                xtream_id: id + 1,
+                tmdb: String(id + 5),
+                category_id: '3',
+                name: 'Film',
+                stream_icon: 'p',
+            }));
+            await service.reportTitles('a', 'movie', titles);
+            await service.reportTitles('a', 'movie', titles);
+            expect(calls).toHaveLength(2);
+            expect(calls[0]).toMatchObject({ done: false });
+            expect(calls[1]).toMatchObject({
+                done: true,
+                rows: [[1001, 1005, 3, 'Film', 'p', 0]],
+            });
+        });
     });
 });

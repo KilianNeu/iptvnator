@@ -43,19 +43,32 @@ export const getNumericRating = (item: XtreamSelectionItem): number | null => {
     return null;
 };
 
+/** A rating out of ten, null for none. */
+export type RatingOf = (item: XtreamSelectionItem) => number | null;
+
+/** MDBList's average where it is known, else the provider's rating. */
+export const sharedRatingOf =
+    (score: (tmdbId: number) => number): RatingOf =>
+    (item) => {
+        const id = Number(item['tmdb_id'] ?? item['tmdb']);
+        const known = id > 0 ? score(id) : 0;
+        return known ? known / 10 : getNumericRating(item);
+    };
+
 /**
  * Filter VOD/series items by a minimum IMDb rating. Unrated items are excluded
  * while a threshold is active.
  */
 export const filterByMinRating = (
     items: XtreamSelectionItem[],
-    minRating: number | null
+    minRating: number | null,
+    ratingOf: RatingOf = getNumericRating
 ): XtreamSelectionItem[] => {
     if (minRating === null || minRating <= 0) {
         return items;
     }
     return items.filter((item) => {
-        const rating = getNumericRating(item);
+        const rating = ratingOf(item);
         return rating !== null && rating >= minRating;
     });
 };
@@ -75,7 +88,8 @@ const compareImportOrder = (
 export const sortByMode = (
     items: XtreamSelectionItem[],
     sortMode: XtreamCategorySortMode,
-    sqliteCatalog = false
+    sqliteCatalog = false,
+    ratingOf: RatingOf = getNumericRating
 ): XtreamSelectionItem[] => {
     if (sortMode === 'provider') {
         // SQLite imports assign local IDs in response order and a merging
@@ -94,8 +108,8 @@ export const sortByMode = (
 
     return [...items].sort((a, b) => {
         if (sortMode === 'rating-desc' || sortMode === 'rating-asc') {
-            const ratingA = getNumericRating(a);
-            const ratingB = getNumericRating(b);
+            const ratingA = ratingOf(a);
+            const ratingB = ratingOf(b);
             // Unrated items always sink to the bottom, regardless
             // of sort direction.
             if (ratingA === null || ratingB === null) {
@@ -155,6 +169,7 @@ export interface CatalogRefinement {
     readonly sortMode: XtreamCategorySortMode;
     readonly minRating: number | null;
     readonly persistentCatalog: boolean;
+    readonly ratingOf?: RatingOf;
     /** Items of visible categories of the selected type */
     readonly visible: () => XtreamSelectionItem[];
     /** `visible` in the selected order, memoized by the caller */
@@ -187,9 +202,15 @@ export function refineCatalogContent(
             categoryId ? inCategory() : refinement.sorted(),
             searchTerm
         ),
-        minRating
+        minRating,
+        refinement.ratingOf
     );
     return categoryId || searchTerm || minRating
-        ? sortByMode(filtered, sortMode, refinement.persistentCatalog)
+        ? sortByMode(
+              filtered,
+              sortMode,
+              refinement.persistentCatalog,
+              refinement.ratingOf
+          )
         : filtered;
 }

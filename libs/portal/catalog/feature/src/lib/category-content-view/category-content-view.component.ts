@@ -153,7 +153,11 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     readonly minRating = computed(() =>
         this.canFilterByRating() ? (this.catalog.minRating?.() ?? null) : null
     );
-    readonly ratingThresholds = [9, 8, 7, 6, 5] as const;
+    readonly ratingThresholds = [9, 8.5, 8, 7.5, 7, 6.5, 6, 5];
+    /** `8.0`: a half step makes the fixed `.0` of the label wrong. */
+    protected ratingText(value: number): string {
+        return value.toFixed(1);
+    }
     readonly genreFacets = computed(() => this.catalog.genreFacets?.() ?? []);
     readonly selectedGenre = computed(
         () => this.catalog.genreFilter?.() ?? null

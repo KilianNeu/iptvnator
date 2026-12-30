@@ -10,6 +10,7 @@
     <string name="webview_unavailable">La vue web du système est indisponible (mise à jour en cours, ou désactivée). Réessayez dans une minute, ou mettez à jour Amazon WebView / Android System WebView.</string>
     <string name="webview_bridge_unavailable">Mettez à jour Amazon WebView ou Android System WebView pour activer les commandes sécurisées d’IPTVnator.</string>
     <string name="port_fallback">Le port %1$d est utilisé par une autre application : port %2$d pour l\'instant. Vos playlists enregistrées reviennent quand vous revenez dans l\'app une fois le port %1$d libéré.</string>
+    <string name="youtube_unavailable">Impossible d’ouvrir YouTube</string>
     <string name="no_stream_to_open">Aucun flux à ouvrir</string>
     <string name="renderer_restarted">Le lecteur a été relancé après avoir manqué de mémoire.</string>
     <string name="renderer_gone_loop">La vue web s\'arrête en boucle (mémoire insuffisante ?). Essayez une playlist plus petite, ou effacez les données de l\'application dans les réglages.</string>

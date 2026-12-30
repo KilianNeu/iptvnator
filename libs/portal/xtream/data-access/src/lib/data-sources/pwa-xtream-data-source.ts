@@ -27,6 +27,11 @@ import {
     readPwaXtreamVisibility,
     USER_DATA_STORAGE,
 } from '@iptvnator/services';
+import {
+    dropForeignCategories,
+    dropForeignTitles,
+    MdblistRatingsService,
+} from '@iptvnator/shared/tmdb-runtime';
 import { firstValueFrom } from 'rxjs';
 import {
     DbCategoryType,
@@ -350,11 +355,13 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
 
         // Fetch from API
         options?.onPhaseChange?.('loading-categories');
-        const categories = await this.apiService.getCategories(
+        const received = await this.apiService.getCategories(
             credentials,
             type,
             ...(options?.signal ? ([{ signal: options.signal }] as const) : [])
         );
+        const categories =
+            type === 'live' ? received : dropForeignCategories(received);
         options?.signal?.throwIfAborted();
 
         // Cache in memory
@@ -548,7 +555,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                   : 'loading-series'
         );
         options?.signal?.throwIfAborted();
-        const content = await this.normalizeContentItems(
+        const received = await this.normalizeContentItems(
             await this.apiService.getStreams(
                 credentials,
                 type,
@@ -559,6 +566,10 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             type
         );
         options?.signal?.throwIfAborted();
+        const content =
+            type === 'live'
+                ? received
+                : this.localTitles(playlistId, type, received);
 
         // Report total and progress (PWA doesn't have incremental save, so report all at once)
         if (onTotal) {
@@ -586,6 +597,25 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         void playlistId;
         void type;
         return [];
+    }
+
+    /** German and English titles; the home server rates them ahead of time. */
+    private localTitles(
+        playlistId: string,
+        type: 'movie' | 'series',
+        items: XtreamContentItem[]
+    ): XtreamContentItem[] {
+        const kept = dropForeignTitles(
+            items,
+            this.categoryCache.get(
+                `${playlistId}-${type === 'movie' ? 'vod' : 'series'}-categories`
+            )
+        );
+        const mediaType = type === 'movie' ? 'movie' : 'show';
+        const ratings = this.injector.get(MdblistRatingsService);
+        void ratings.loadHouseScores(mediaType);
+        void ratings.reportTitles(playlistId, mediaType, kept);
+        return kept;
     }
 
     private async normalizeContentItems(

@@ -12,6 +12,7 @@ export * from './lib/dashboard-source-expiry.util';
 export * from './lib/dashboard-tmdb-lookup.util';
 export * from './lib/dashboard-tmdb-match.util';
 export * from './lib/dashboard-trending.service';
+export { HousePicksService } from './lib/house-picks.service';
 export { createWatchedHistory, watchedHistoryRow } from './lib/watched-history';
 export * from './lib/for-you-lists.service';
 export * from './lib/for-you-preferences.service';

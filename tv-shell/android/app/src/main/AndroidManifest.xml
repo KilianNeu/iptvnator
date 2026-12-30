@@ -15,6 +15,9 @@
 
     <!-- Package visibility: let the shell find installed video players (VLC, ...). -->
     <queries>
+        <package android:name="com.amazon.firetv.youtube" />
+        <package android:name="com.google.android.youtube.tv" />
+        <package android:name="com.google.android.youtube" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="video/*" />

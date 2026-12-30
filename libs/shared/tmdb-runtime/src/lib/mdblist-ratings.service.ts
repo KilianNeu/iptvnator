@@ -1,4 +1,5 @@
 import { Injectable, signal } from '@angular/core';
+import { houseRequest } from './house-ratings';
 
 export type MdblistMediaType = 'movie' | 'show';
 
@@ -8,6 +9,20 @@ export interface ExternalRating {
 }
 
 export type MdblistStatus = 'ok' | 'key' | 'limit' | 'error';
+
+/** A suggestion the library holds, as the house server lists it. */
+export interface HousePick {
+    readonly mediaType: MdblistMediaType;
+    readonly tmdbId: number;
+    readonly title: string;
+    readonly year: number | null;
+    readonly reason: string;
+    readonly score: number;
+    readonly playlistId: string;
+    readonly xtreamId: number;
+    readonly categoryId: number;
+    readonly poster: string;
+}
 
 interface CachedRatings {
     readonly at: number;
@@ -23,6 +38,12 @@ const SCORE_LIMIT = 5000;
 const SCORE_BATCH = 100;
 /** After a refusal (daily limit, key, offline) the cards keep the provider's rating this long. */
 const SCORE_PAUSE_MS = 15 * 60 * 1000;
+/** The house server is left alone this long after it did not answer. */
+const HOUSE_PAUSE_MS = 5 * 60 * 1000;
+const HOUSE_REFRESH_MS = 30 * 60 * 1000;
+const TITLES_STORAGE = 'iptvnator.mdblist.reported';
+const TITLES_EVERY_MS = 20 * 60 * 60 * 1000;
+const TITLES_CHUNK = 1000;
 const SOURCES: readonly ExternalRating['source'][] = [
     'imdb',
     'tomatoes',
@@ -46,6 +67,14 @@ export class MdblistRatingsService {
     );
     private readonly asking = new Set<string>();
     private readonly pausedUntil = signal(0);
+    /** Every score the house server knows, by TMDB id. */
+    private readonly house = signal<
+        Record<MdblistMediaType, ReadonlyMap<number, number>>
+    >({ movie: new Map(), show: new Map() });
+    private readonly houseAt = { movie: 0, show: 0 };
+    private readonly houseAsked = { movie: 0, show: 0 };
+    private readonly houseReady = signal(false);
+    private housePausedUntil = 0;
 
     isAvailable(): boolean {
         return '__tvShell' in globalThis;
@@ -73,7 +102,7 @@ export class MdblistRatingsService {
         tmdbId: number
     ): Promise<ExternalRating[]> {
         const apiKey = this.key();
-        if (!apiKey || !this.isAvailable()) return [];
+        if (!this.isAvailable()) return [];
         const id = `${mediaType}:${tmdbId}`;
         const cached = readRecord<CachedRatings>(CACHE_STORAGE)[id];
         if (cached && Date.now() - cached.at < CACHE_TTL_MS) {
@@ -96,7 +125,10 @@ export class MdblistRatingsService {
      * card falls back to the provider's rating, undefined while it is asked.
      */
     score(mediaType: MdblistMediaType, tmdbId: number): number | undefined {
-        if (!this.key() || !this.isAvailable() || !(tmdbId > 0)) return 0;
+        if (!this.isAvailable() || !(tmdbId > 0)) return 0;
+        const shared = this.house()[mediaType].get(tmdbId);
+        if (shared) return shared;
+        if (!this.key() && !this.houseReady()) return 0;
         const known = this.scores()[`${mediaType}:${tmdbId}`];
         return known ? known[0] : this.pausedUntil() ? 0 : undefined;
     }
@@ -107,14 +139,22 @@ export class MdblistRatingsService {
         tmdbIds: readonly number[]
     ): Promise<void> {
         const apiKey = this.key();
-        if (!apiKey || !this.isAvailable()) return;
+        if (!this.isAvailable()) return;
+        await this.loadHouseScores(mediaType);
+        if (!apiKey && !this.houseReady()) return;
         if (this.pausedUntil() > Date.now()) return;
         const known = this.scores();
+        const shared = this.house()[mediaType];
         const ids = Array.from(new Set(tmdbIds))
             .filter((id) => {
                 const key = `${mediaType}:${id}`;
                 const age = Date.now() - (known[key]?.[1] ?? 0);
-                return id > 0 && age > CACHE_TTL_MS && !this.asking.has(key);
+                return (
+                    id > 0 &&
+                    !shared.has(id) &&
+                    age > CACHE_TTL_MS &&
+                    !this.asking.has(key)
+                );
             })
             .slice(0, SCORE_BATCH);
         if (!ids.length) return;
@@ -141,6 +181,87 @@ export class MdblistRatingsService {
         write(SCORE_STORAGE, JSON.stringify(next));
     }
 
+    /** On-demand score for sorting and filtering whole lists; 0 when unknown. */
+    knownScore(mediaType: MdblistMediaType, tmdbId: number): number {
+        return (
+            this.house()[mediaType].get(tmdbId) ??
+            this.scores()[`${mediaType}:${tmdbId}`]?.[0] ??
+            0
+        );
+    }
+
+    /** Fetches what the house server has learned since the last time. */
+    async loadHouseScores(mediaType: MdblistMediaType): Promise<void> {
+        const now = Date.now();
+        if (!this.isAvailable()) return;
+        if (now - this.houseAsked[mediaType] < HOUSE_REFRESH_MS) return;
+        this.houseAsked[mediaType] = now;
+        const answer = (await this.askHouse(
+            `scores?type=${mediaType}&since=${this.houseAt[mediaType]}`
+        )) as { at: number; scores: [number, number][] } | undefined;
+        if (!answer || !Array.isArray(answer.scores)) {
+            this.houseAsked[mediaType] =
+                now - HOUSE_REFRESH_MS + HOUSE_PAUSE_MS;
+            return;
+        }
+        this.houseAt[mediaType] = answer.at;
+        this.houseReady.set(true);
+        if (!answer.scores.length) return;
+        const next = new Map(this.house()[mediaType]);
+        for (const [id, score] of answer.scores) next.set(id, score);
+        this.house.update((house) => ({ ...house, [mediaType]: next }));
+    }
+
+    async loadPicks(): Promise<HousePick[]> {
+        if (!this.isAvailable()) return [];
+        const answer = (await this.askHouse('picks')) as
+            { items?: HousePick[] } | undefined;
+        return Array.isArray(answer?.items) ? answer.items : [];
+    }
+
+    /**
+     * Tells the house server once a day which titles this library holds, so
+     * that it can rate them ahead of time and place suggestions.
+     */
+    async reportTitles(
+        playlistId: string,
+        mediaType: MdblistMediaType,
+        titles: readonly object[]
+    ): Promise<void> {
+        if (!this.isAvailable()) return;
+        const run = Date.now();
+        const reported = readRecord<number>(TITLES_STORAGE);
+        const key = `${playlistId}:${mediaType}`;
+        if (run - (reported[key] ?? 0) < TITLES_EVERY_MS) return;
+        for (let start = 0; start < titles.length; start += TITLES_CHUNK) {
+            const answer = await this.askHouse('titles', {
+                playlistId,
+                mediaType,
+                run,
+                rows: titles
+                    .slice(start, start + TITLES_CHUNK)
+                    .map(toReportedRow),
+                done: start + TITLES_CHUNK >= titles.length,
+            });
+            if (!answer) return;
+            // The stick is showing the catalog meanwhile.
+            await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        write(TITLES_STORAGE, JSON.stringify({ ...reported, [key]: run }));
+    }
+
+    private async askHouse(path: string, body?: object): Promise<unknown> {
+        if (Date.now() < this.housePausedUntil) return undefined;
+        try {
+            const response = await houseRequest(path, body);
+            if (response?.ok) return await response.json();
+            if (response) this.housePausedUntil = Date.now() + HOUSE_PAUSE_MS;
+        } catch {
+            this.housePausedUntil = Date.now() + HOUSE_PAUSE_MS;
+        }
+        return undefined;
+    }
+
     private async request(
         mediaType: MdblistMediaType,
         tmdbId: number,
@@ -158,6 +279,11 @@ export class MdblistRatingsService {
         ratings?: unknown;
         scores?: unknown;
     }> {
+        const shared = (await this.askHouse('mdblist', body)) as
+            { status: MdblistStatus } | undefined;
+        // Only a server that cannot be reached is worth a second question.
+        if (shared?.status && shared.status !== 'error') return shared;
+        if (!(body as { apiKey: string }).apiKey) return { status: 'key' };
         try {
             const response = await fetch('/api/mdblist', {
                 method: 'POST',
@@ -170,6 +296,21 @@ export class MdblistRatingsService {
             return { status: 'error' };
         }
     }
+}
+
+/** `[xtream, tmdb, category, title, poster, added]`, the house server's row. */
+function toReportedRow(row: object): unknown[] {
+    const title = row as Record<string, unknown>;
+    const poster =
+        title['poster_url'] ?? title['cover'] ?? title['stream_icon'] ?? '';
+    return [
+        Number(title['xtream_id'] ?? title['stream_id'] ?? title['series_id']),
+        Number(title['tmdb_id'] ?? title['tmdb']) || 0,
+        Number(title['category_id']) || 0,
+        String(title['name'] ?? title['title'] ?? ''),
+        String(poster),
+        Number(title['added'] ?? title['last_modified']) || 0,
+    ];
 }
 
 /** Known sources with a real score, in display order. */

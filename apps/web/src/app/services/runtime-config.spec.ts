@@ -1,4 +1,13 @@
-import { resolveBackendUrl, shouldEnableServiceWorker } from './runtime-config';
+import {
+    CONNECTION_KEY,
+    prepareSourceConnection,
+} from '@iptvnator/services/source-sync/connection';
+import {
+    getRuntimeBackendUrl,
+    resolveBackendUrl,
+    shouldEnableServiceWorker,
+    usesEmbeddedShellBackend,
+} from './runtime-config';
 
 describe('runtime config helpers', () => {
     it('uses runtime BACKEND_URL when provided', () => {
@@ -76,12 +85,20 @@ describe('runtime config helpers', () => {
     });
 
     it.each([
-        ['Android Touch layout before the page adds its classes', 'TvShell', { postMessage: jest.fn() }],
+        [
+            'Android Touch layout before the page adds its classes',
+            'TvShell',
+            { postMessage: jest.fn() },
+        ],
         ['Android Cloudflare library', 'HostedAccessApi', {}],
     ] as const)('skips browser updates on %s', (_name, key, bridge) => {
         Reflect.set(window, key, bridge);
         try {
-            expect(shouldEnableServiceWorker(true, { serviceWorker: {} } as Navigator)).toBe(false);
+            expect(
+                shouldEnableServiceWorker(true, {
+                    serviceWorker: {},
+                } as Navigator)
+            ).toBe(false);
         } finally {
             Reflect.deleteProperty(window, key);
         }
@@ -90,7 +107,11 @@ describe('runtime config helpers', () => {
     it('keeps browser updates for a hosted page without a native bridge', () => {
         Reflect.set(window, '__tvShell', { handheld: false });
         try {
-            expect(shouldEnableServiceWorker(true, { serviceWorker: {} } as Navigator)).toBe(true);
+            expect(
+                shouldEnableServiceWorker(true, {
+                    serviceWorker: {},
+                } as Navigator)
+            ).toBe(true);
         } finally {
             Reflect.deleteProperty(window, '__tvShell');
         }
@@ -106,6 +127,26 @@ describe('runtime config helpers', () => {
             ).toBe(false);
         } finally {
             document.documentElement.classList.remove('tv-shell');
+        }
+    });
+
+    it('keeps provider requests on the TV shell while a server synchronizes', async () => {
+        localStorage.setItem(
+            CONNECTION_KEY,
+            JSON.stringify({ apiUrl: 'http://nas.test/api', instanceId: 'nas' })
+        );
+        window.__IPTVNATOR_CONFIG__ = { BACKEND_URL: '/api' };
+        try {
+            await prepareSourceConnection('/api');
+            expect(getRuntimeBackendUrl()).toBe('http://nas.test/api');
+            Reflect.set(window, 'TvShell', { postMessage: () => undefined });
+            expect(usesEmbeddedShellBackend()).toBe(
+                location.hostname === '127.0.0.1'
+            );
+        } finally {
+            Reflect.deleteProperty(window, 'TvShell');
+            Reflect.deleteProperty(window, '__IPTVNATOR_CONFIG__');
+            localStorage.clear();
         }
     });
 });

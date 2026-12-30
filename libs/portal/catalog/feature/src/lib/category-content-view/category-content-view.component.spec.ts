@@ -585,7 +585,10 @@ describe('CategoryContentViewComponent', () => {
         expect(checkedLabels(groups[1])).toEqual([
             'false WORKSPACE.FILTER_RATING_ANY',
             'false WORKSPACE.FILTER_RATING_MIN',
+            'false WORKSPACE.FILTER_RATING_MIN',
             'true WORKSPACE.FILTER_RATING_MIN',
+            'false WORKSPACE.FILTER_RATING_MIN',
+            'false WORKSPACE.FILTER_RATING_MIN',
             'false WORKSPACE.FILTER_RATING_MIN',
             'false WORKSPACE.FILTER_RATING_MIN',
             'false WORKSPACE.FILTER_RATING_MIN',

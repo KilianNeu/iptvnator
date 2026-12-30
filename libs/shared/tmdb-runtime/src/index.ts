@@ -1,3 +1,4 @@
+export * from './lib/catalog-language';
 export * from './lib/mdblist-ratings.service';
 export * from './lib/tmdb-api.service';
 export * from './lib/tmdb-cache.service';

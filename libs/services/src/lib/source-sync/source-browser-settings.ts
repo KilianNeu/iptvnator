@@ -55,6 +55,7 @@ export function removeBrowserSourceToken(
     if (pairedKey) localStorage.removeItem(pairedKey);
     try {
         sourceTokenStorage().removeItem(tokenKey(connection));
+        sessionStorage.removeItem(tokenKey(connection));
     } catch {
         /* Address changes can still succeed when tab storage is denied. */
     }

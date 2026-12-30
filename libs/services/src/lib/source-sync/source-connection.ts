@@ -53,7 +53,8 @@ export function readBrowserSourceToken(
     const pairedKey = pairedBrowserTokenKey(connection);
     return (
         (pairedKey && localStorage.getItem(pairedKey)) ||
-        sourceTokenStorage().getItem(tokenKey(connection))
+        sourceTokenStorage().getItem(tokenKey(connection)) ||
+        sessionStorage.getItem(tokenKey(connection))
     );
 }
 

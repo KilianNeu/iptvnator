@@ -607,7 +607,8 @@ public class MainActivity extends ComponentActivity {
                 "if (window === window.top) {\n" + bootstrap + bytes.toString("UTF-8") + "\n" + tvScript + "\n}", Collections.singleton(origin));
         } else if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             shellScript = WebViewCompat.addDocumentStartJavaScript(webView,
-                "if (window === window.top) {\n" + libraryConnectionScript(false) + "}", Collections.singleton(origin));
+                "if (window === window.top) {\nwindow.__tvShellYoutube=" + YoutubeApp.installed(getPackageManager())
+                    + ";\n" + libraryConnectionScript(false) + "}", Collections.singleton(origin));
         }
     }
 

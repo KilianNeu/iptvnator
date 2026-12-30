@@ -6,10 +6,13 @@ import {
     signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { SettingsStore } from '@iptvnator/services';
 import {
     MdblistRatingsService,
     type MdblistStatus,
+    onlyGermanAndEnglish,
+    setOnlyGermanAndEnglish,
 } from '@iptvnator/shared/tmdb-runtime';
 import {
     FieldComponent,
@@ -33,6 +36,9 @@ const TEXT = {
         limit: 'Saved. The daily limit of this key is used up.',
         error: 'Saved, but MDBList cannot be reached right now.',
         storage: 'The key could not be saved on this device.',
+        language: 'German and English titles only',
+        languageAbout:
+            'Hides movies and series marked with another language. Titles without a language stay visible.',
     },
     de: {
         title: 'Bewertungen (MDBList)',
@@ -48,12 +54,20 @@ const TEXT = {
         error: 'Gespeichert, aber MDBList ist gerade nicht erreichbar.',
         storage:
             'Der Schlüssel konnte auf diesem Gerät nicht gespeichert werden.',
+        language: 'Nur deutsche und englische Titel',
+        languageAbout:
+            'Blendet Filme und Serien aus, die mit einer anderen Sprache gekennzeichnet sind. Titel ohne Sprachangabe bleiben sichtbar.',
     },
 } satisfies Record<string, Record<CardState | string, string>>;
 
 @Component({
     selector: 'app-settings-mdblist-card',
-    imports: [FieldComponent, FieldControlDirective, MatButtonModule],
+    imports: [
+        FieldComponent,
+        FieldControlDirective,
+        MatButtonModule,
+        MatCheckboxModule,
+    ],
     template: `
         <section class="settings-section">
             <div class="settings-card">
@@ -97,6 +111,18 @@ const TEXT = {
                         </div>
                     </div>
                 </div>
+                <div class="setting-item" data-setting-id="catalog-language">
+                    <div class="setting-item__meta">
+                        <mat-checkbox
+                            [checked]="onlyGermanAndEnglish()"
+                            (change)="setLanguageFilter($event.checked)"
+                            data-test-id="catalog-language"
+                        >
+                            {{ text().language }}
+                        </mat-checkbox>
+                        <p>{{ text().languageAbout }}</p>
+                    </div>
+                </div>
             </div>
         </section>
     `,
@@ -110,6 +136,14 @@ export class SettingsMdblistCardComponent {
     protected readonly text = computed(() =>
         this.settings.language() === 'de' ? TEXT.de : TEXT.en
     );
+
+    protected readonly onlyGermanAndEnglish = onlyGermanAndEnglish;
+
+    /** The catalog is filtered while it loads, so it has to load again. */
+    protected setLanguageFilter(on: boolean): void {
+        setOnlyGermanAndEnglish(on);
+        location.reload();
+    }
 
     protected async save(value: string): Promise<void> {
         if (!this.mdblist.saveApiKey(value)) {

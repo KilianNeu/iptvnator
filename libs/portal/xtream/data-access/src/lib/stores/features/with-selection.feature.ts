@@ -12,6 +12,7 @@ import type { PortalWatchStateFilter } from '@iptvnator/portal/shared/util/token
 import type { PlaybackPositionsState } from './with-playback-positions.feature';
 import { createWatchFilteredContent } from './xtream-vod-watch-filter';
 import { injectVisibleXtreamLive } from './xtream-visible-live';
+import { injectCatalogRating } from './xtream-catalog-rating';
 import { ContentType } from '../../xtream-state';
 import {
     CATALOG_INITIAL_WINDOW,
@@ -77,6 +78,7 @@ export function withSelection() {
         withComputed((store) => {
             const runtime = inject(RuntimeCapabilitiesService);
             const visibleLive = injectVisibleXtreamLive(store);
+            const ratingOf = injectCatalogRating(store.selectedContentType);
 
             const getVisibleContentForType = (
                 contentType: ContentType
@@ -124,7 +126,8 @@ export function withSelection() {
                     return sortByMode(
                         content,
                         sortMode,
-                        runtime.supportsXtreamSqliteDataSource
+                        runtime.supportsXtreamSqliteDataSource,
+                        ratingOf
                     );
                 }
 
@@ -180,6 +183,7 @@ export function withSelection() {
                     sortMode: store.contentSortMode(),
                     minRating: store.minRating(),
                     persistentCatalog: runtime.supportsXtreamSqliteDataSource,
+                    ratingOf,
                     visible: () =>
                         getVisibleContentForType(store.selectedContentType()),
                     sorted: sortedContent,
