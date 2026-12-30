@@ -1,4 +1,5 @@
 export * from './lib/catalog-language';
+export * from './lib/house-trailer';
 export * from './lib/house-verdicts.service';
 export * from './lib/mdblist-ratings.service';
 export * from './lib/tmdb-api.service';

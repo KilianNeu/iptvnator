@@ -1752,6 +1752,8 @@
         "KINOPOISK_RATING": "Рейтинг Кінопошуку",
         "DESCRIPTION": "Опис",
         "YEAR": "Рік",
+        "YEAR_FROM": "Від",
+        "YEAR_TO": "До",
         "AGE": "Вік",
         "EPISODE": "Серія",
         "RESUME": "Продовжити",

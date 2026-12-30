@@ -1752,6 +1752,8 @@
         "KINOPOISK_RATING": "Kinopoisk 评分",
         "DESCRIPTION": "描述",
         "YEAR": "年",
+        "YEAR_FROM": "从",
+        "YEAR_TO": "到",
         "AGE": "年龄",
         "EPISODE": "剧集",
         "RESUME": "继续观看",

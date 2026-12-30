@@ -1752,6 +1752,8 @@
         "KINOPOISK_RATING": "Рэйтынг Kinopoisk",
         "DESCRIPTION": "Апісанне",
         "YEAR": "Год",
+        "YEAR_FROM": "Ад",
+        "YEAR_TO": "Да",
         "AGE": "Узрост",
         "EPISODE": "Эпізод",
         "RESUME": "Працягнуць",

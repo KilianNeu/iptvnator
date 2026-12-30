@@ -523,7 +523,7 @@ describe('CategoryContentViewComponent', () => {
         const labels = ratingChip.querySelectorAll('.refinement-chip-label');
 
         expect(labels).toHaveLength(1);
-        expect(labels[0].textContent?.trim()).toBe('9.0+');
+        expect(labels[0].textContent?.trim()).toBe('90 %+');
         expect(ratingChip.getAttribute('aria-label')).toBe(
             'WORKSPACE.REFINE_CLEAR_RATING'
         );
@@ -533,7 +533,7 @@ describe('CategoryContentViewComponent', () => {
             ratingChip.querySelectorAll('mat-icon, .refinement-chip-label'),
             (element) => element.textContent?.trim()
         );
-        expect(order).toEqual(['star', '9.0+', 'close']);
+        expect(order).toEqual(['star', '90 %+', 'close']);
     });
 
     it('offers sort and rating choices as radio groups whose aria-checked follows the active refinement', () => {
@@ -553,7 +553,7 @@ describe('CategoryContentViewComponent', () => {
             document
                 .querySelector('.refine-rating-trigger .refine-rating-value')
                 ?.textContent?.trim()
-        ).toBe('8.0+');
+        ).toBe('80 %+');
         openRatingSubmenu();
 
         const groups = Array.from(

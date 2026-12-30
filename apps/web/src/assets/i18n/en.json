@@ -1752,6 +1752,8 @@
         "KINOPOISK_RATING": "Rating Kinopoisk",
         "DESCRIPTION": "Description",
         "YEAR": "Year",
+        "YEAR_FROM": "From",
+        "YEAR_TO": "To",
         "AGE": "Age",
         "EPISODE": "Episode",
         "RESUME": "Resume",

@@ -1752,6 +1752,8 @@
         "KINOPOISK_RATING": "Kinopoisk 평점",
         "DESCRIPTION": "설명",
         "YEAR": "년도",
+        "YEAR_FROM": "시작",
+        "YEAR_TO": "종료",
         "AGE": "나이",
         "EPISODE": "에피소드",
         "RESUME": "이어 보기",

@@ -15,6 +15,7 @@ import {
 import { factualOnly } from '@iptvnator/portal/shared/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
+    extractYear,
     youtubeEmbedUrl,
     type PlaybackPositionData,
     type TmdbCountryFacet,
@@ -24,6 +25,7 @@ import {
     type XtreamVodInfo,
 } from '@iptvnator/shared/interfaces';
 import { SettingsStore } from '@iptvnator/services';
+import { houseTrailer } from '@iptvnator/shared/tmdb-runtime';
 import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import type { CrossPortalSimilarItem } from '@iptvnator/services/cross-portal-similar';
 import {
@@ -36,6 +38,7 @@ import {
     type SimilarRailItem,
 } from '@iptvnator/ui/components';
 import type { SimilarCatalogItem } from '../tmdb-similar.util';
+import { ratingsTmdbId } from '../ratings-tmdb-id';
 
 export interface VodHeroGenreChip {
     readonly label: string;
@@ -252,9 +255,24 @@ export class VodDetailsHeroPresenter {
         return [...local, ...crossPortal];
     });
 
-    readonly trailerEmbedUrl = computed(() =>
-        youtubeEmbedUrl(this.info()?.youtube_trailer)
+    /** German where the house server finds one, else the details' own. */
+    private readonly trailer = houseTrailer(
+        computed(
+            () => {
+                const info = this.info();
+                if (!info) return null;
+                return {
+                    type: 'movie' as const,
+                    tmdb: ratingsTmdbId(info),
+                    title: info.name ?? '',
+                    year: extractYear(info.releasedate, info.name) ?? 0,
+                    known: info.youtube_trailer ?? '',
+                };
+            },
+            { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
+        )
     );
+    readonly trailerEmbedUrl = computed(() => youtubeEmbedUrl(this.trailer()));
     /** Settings → Playback → Play trailers in details background. */
     readonly trailerBackdropUrl = computed(() =>
         this.settingsStore.detailTrailerBackdrop?.() === true

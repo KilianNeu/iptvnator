@@ -1,8 +1,11 @@
 import {
     catalogItemYear,
+    catalogYearBound,
     catalogYearLabel,
     catalogYearOptions,
+    catalogYears,
     filterByCatalogYear,
+    withCatalogYearBound,
 } from './catalog-years';
 
 describe('catalog years', () => {
@@ -29,6 +32,28 @@ describe('catalog years', () => {
         [{ year: '1999', name: 'Film (2024)' }, 1999],
         [{ name: 'Film', releaseDate: '' }, 0],
     ])('reads %j', (row, year) => expect(catalogItemYear(row)).toBe(year));
+
+    it('puts a span together from two years', () => {
+        expect(catalogYears(2026).slice(0, 2)).toEqual([2026, 2025]);
+        const from = withCatalogYearBound(null, 'from', 1990);
+        expect(from && catalogYearLabel(from)).toBe('1990 …');
+        const span = withCatalogYearBound(from, 'to', 1999);
+        expect(span).toBe('1990-1999');
+        expect(catalogYearBound(span, 'to')).toBe(1999);
+        const until = withCatalogYearBound(span, 'from', null);
+        expect(until && catalogYearLabel(until)).toBe('… 1999');
+        expect(withCatalogYearBound(until, 'to', null)).toBeNull();
+    });
+
+    it('opens the other end when the two would cross', () => {
+        expect(withCatalogYearBound('1990-1999', 'from', 2005)).toBe(
+            '2005-9999'
+        );
+        expect(withCatalogYearBound('1990-1999', 'to', 1980)).toBe('1-1980');
+        expect(
+            filterByCatalogYear([0, 2004, 2030], '2005-9999', (y) => y)
+        ).toEqual([2030]);
+    });
 
     it('keeps the span and drops unknown years', () => {
         const years = [0, 1979, 1980, 1989, 1990];

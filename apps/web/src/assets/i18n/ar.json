@@ -1752,6 +1752,8 @@
         "KINOPOISK_RATING": "تقييم Kinopoisk",
         "DESCRIPTION": "الوصف",
         "YEAR": "السنة",
+        "YEAR_FROM": "من",
+        "YEAR_TO": "إلى",
         "AGE": "العمر",
         "EPISODE": "حلقة",
         "RESUME": "استئناف",

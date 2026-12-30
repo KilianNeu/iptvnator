@@ -1752,6 +1752,8 @@
         "KINOPOISK_RATING": "Kinopoisk-Bewertung",
         "DESCRIPTION": "Beschreibung",
         "YEAR": "Jahr",
+        "YEAR_FROM": "Von",
+        "YEAR_TO": "Bis",
         "AGE": "Alter",
         "EPISODE": "Folge",
         "RESUME": "Fortsetzen",

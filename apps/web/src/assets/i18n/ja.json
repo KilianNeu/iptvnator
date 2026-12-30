@@ -1752,6 +1752,8 @@
         "KINOPOISK_RATING": "Kinopoisk 評価",
         "DESCRIPTION": "説明",
         "YEAR": "年",
+        "YEAR_FROM": "開始",
+        "YEAR_TO": "終了",
         "AGE": "年齢",
         "EPISODE": "エピソード",
         "RESUME": "続きから再生",

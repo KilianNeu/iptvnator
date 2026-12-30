@@ -1752,6 +1752,8 @@
         "KINOPOISK_RATING": "Рейтинг Кинопоиска",
         "DESCRIPTION": "Описание",
         "YEAR": "Год",
+        "YEAR_FROM": "С",
+        "YEAR_TO": "По",
         "AGE": "Возраст",
         "EPISODE": "Эпизод",
         "RESUME": "Продолжить",

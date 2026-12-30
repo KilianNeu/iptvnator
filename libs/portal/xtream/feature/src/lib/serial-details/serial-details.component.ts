@@ -244,6 +244,7 @@ export class SerialDetailsComponent implements OnDestroy {
         this.downloadAdapter.bind(this.selectedItem);
         this.heroPresenter.bind({
             selectedItem: this.selectedItem,
+            tmdbId: this.ratingsId,
             quickStart: this.quickStartAction,
             yearLabel: (releaseDate) => this.discover.yearLabel(releaseDate),
             similarItems: this.similarItems,

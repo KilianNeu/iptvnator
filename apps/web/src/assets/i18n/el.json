@@ -1752,6 +1752,8 @@
         "KINOPOISK_RATING": "Βαθμολογία Kinopoisk",
         "DESCRIPTION": "Περιγραφή",
         "YEAR": "Έτος",
+        "YEAR_FROM": "Από",
+        "YEAR_TO": "Έως",
         "AGE": "Ηλικία",
         "EPISODE": "Επεισόδιο",
         "RESUME": "Συνέχιση",

@@ -65,7 +65,7 @@
                             >
                                 <mat-icon>{{ appIcons.rating }}</mat-icon>
                                 <span class="refinement-chip-label">
-                                    {{ rating.toFixed(1) }}+
+                                    {{ rating * 10 }} %+
                                 </span>
                                 <mat-icon iconPositionEnd>close</mat-icon>
                             </button>
@@ -230,7 +230,7 @@
                                     }}</span>
                                     @if (minRating(); as rating) {
                                         <span class="refine-rating-value"
-                                            >{{ rating.toFixed(1) }}+</span
+                                            >{{ rating * 10 }} %+</span
                                         >
                                     }
                                 </button>
@@ -342,6 +342,34 @@
                                     'PORTALS.GENRES.ALL' | translate
                                 }}</span>
                             </button>
+                            <button
+                                mat-menu-item
+                                class="refine-year-from"
+                                #fromYear="matMenuTrigger"
+                                [matMenuTriggerFor]="yearBoundMenu"
+                                [matMenuTriggerData]="{ end: 'from' }"
+                            >
+                                <mat-icon>calendar_today</mat-icon>
+                                <span>{{
+                                    'XTREAM.YEAR_FROM' | translate
+                                }}</span>
+                                <span class="refine-rating-value">{{
+                                    year.bound('from') ?? '…'
+                                }}</span>
+                            </button>
+                            <button
+                                mat-menu-item
+                                class="refine-year-to"
+                                #toYear="matMenuTrigger"
+                                [matMenuTriggerFor]="yearBoundMenu"
+                                [matMenuTriggerData]="{ end: 'to' }"
+                            >
+                                <mat-icon>calendar_today</mat-icon>
+                                <span>{{ 'XTREAM.YEAR_TO' | translate }}</span>
+                                <span class="refine-rating-value">{{
+                                    year.bound('to') ?? '…'
+                                }}</span>
+                            </button>
                             @for (option of year.options; track option) {
                                 <button
                                     mat-menu-item
@@ -355,6 +383,48 @@
                                 </button>
                             }
                         </div>
+                    </mat-menu>
+                    <!-- One list for both ends of a span. A choice closes only
+                         this list, so the other end can follow. -->
+                    <mat-menu
+                        #yearBoundMenu="matMenu"
+                        class="refine-menu refine-year-bound-menu"
+                    >
+                        <ng-template matMenuContent let-end="end">
+                            @let trigger = end === 'from' ? fromYear : toYear;
+                            <button
+                                mat-menu-item
+                                [appMenuItemRadio]="year.bound(end) === null"
+                                (click)="
+                                    year.setBound(end, null);
+                                    $event.stopPropagation();
+                                    trigger.closeMenu();
+                                    trigger.focus('keyboard')
+                                "
+                            >
+                                <mat-icon appMenuItemRadioCheck>check</mat-icon>
+                                <span>…</span>
+                            </button>
+                            @for (option of year.years; track option) {
+                                <button
+                                    mat-menu-item
+                                    [appMenuItemRadio]="
+                                        year.bound(end) === option
+                                    "
+                                    (click)="
+                                        year.setBound(end, option);
+                                        $event.stopPropagation();
+                                        trigger.closeMenu();
+                                        trigger.focus('keyboard')
+                                    "
+                                >
+                                    <mat-icon appMenuItemRadioCheck
+                                        >check</mat-icon
+                                    >
+                                    <span>{{ option }}</span>
+                                </button>
+                            }
+                        </ng-template>
                     </mat-menu>
                     <mat-menu
                         #ratingMenu="matMenu"
@@ -394,9 +464,8 @@
                                         'WORKSPACE.FILTER_RATING_MIN'
                                             | translate
                                                 : {
-                                                      value: threshold.toFixed(
-                                                          1
-                                                      ),
+                                                      value:
+                                                          threshold * 10 + ' %',
                                                   }
                                     }}</span>
                                 </button>

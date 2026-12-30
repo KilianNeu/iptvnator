@@ -1752,6 +1752,8 @@
         "KINOPOISK_RATING": "Ocena Kinopoisk",
         "DESCRIPTION": "Opis",
         "YEAR": "Rok",
+        "YEAR_FROM": "Od",
+        "YEAR_TO": "Do",
         "AGE": "Wiek",
         "EPISODE": "Odcinek",
         "RESUME": "Wznów",

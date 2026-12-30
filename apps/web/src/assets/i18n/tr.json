@@ -1752,6 +1752,8 @@
         "KINOPOISK_RATING": "Kinopoisk puanı",
         "DESCRIPTION": "Açıklama",
         "YEAR": "Yıl",
+        "YEAR_FROM": "Başlangıç",
+        "YEAR_TO": "Bitiş",
         "AGE": "Yaş",
         "EPISODE": "Bölüm",
         "RESUME": "Devam Et",

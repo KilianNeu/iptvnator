@@ -8,7 +8,8 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { SettingsStore } from '@iptvnator/services';
 import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import type { CrossPortalSimilarItem } from '@iptvnator/services/cross-portal-similar';
-import { youtubeEmbedUrl } from '@iptvnator/shared/interfaces';
+import { extractYear, youtubeEmbedUrl } from '@iptvnator/shared/interfaces';
+import { houseTrailer } from '@iptvnator/shared/tmdb-runtime';
 import {
     createSeriesHeroState,
     TrailerDialogService,
@@ -22,6 +23,8 @@ import type { XtreamSerieDetailsView } from './serial-details-playback.service';
 
 interface SerialDetailsHeroBindings {
     readonly selectedItem: Signal<XtreamSerieDetailsView | null>;
+    /** 0 when neither the details nor the catalogue row has one. */
+    readonly tmdbId: Signal<number>;
     readonly quickStart: Signal<SeriesQuickStartAction | null>;
     readonly yearLabel: (releaseDate: string) => string | null;
     readonly similarItems: Signal<readonly SimilarCatalogItem[]>;
@@ -99,9 +102,24 @@ export class SerialDetailsHeroPresenter {
         ...otherSourceRailItems(this.bindings()?.similarInPortals() ?? []),
     ]);
 
-    readonly trailerEmbedUrl = computed(() =>
-        youtubeEmbedUrl(this.info()?.youtube_trailer)
+    /** German where the house server finds one, else the details' own. */
+    private readonly trailer = houseTrailer(
+        computed(
+            () => {
+                const info = this.info();
+                if (!info) return null;
+                return {
+                    type: 'show' as const,
+                    tmdb: this.bindings()?.tmdbId() ?? 0,
+                    title: info.name ?? '',
+                    year: extractYear(info.releaseDate, info.name) ?? 0,
+                    known: info.youtube_trailer ?? '',
+                };
+            },
+            { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
+        )
     );
+    readonly trailerEmbedUrl = computed(() => youtubeEmbedUrl(this.trailer()));
     /** Settings → Playback → Play trailers in details background. */
     readonly trailerBackdropUrl = computed(() =>
         this.settingsStore.detailTrailerBackdrop?.() === true

@@ -1752,6 +1752,8 @@
         "KINOPOISK_RATING": "Kinopoisk-beoordeling",
         "DESCRIPTION": "Beschrijving",
         "YEAR": "Jaar",
+        "YEAR_FROM": "Van",
+        "YEAR_TO": "Tot",
         "AGE": "Leeftijd",
         "EPISODE": "Aflevering",
         "RESUME": "Hervatten",

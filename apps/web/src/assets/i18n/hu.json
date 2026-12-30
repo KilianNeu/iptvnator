@@ -1752,6 +1752,8 @@
         "KINOPOISK_RATING": "Kinopoisk-értékelés",
         "DESCRIPTION": "Leírás",
         "YEAR": "Év",
+        "YEAR_FROM": "Ettől",
+        "YEAR_TO": "Eddig",
         "AGE": "Korhatár",
         "EPISODE": "Epizód",
         "RESUME": "Folytatás",
