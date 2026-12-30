@@ -1,5 +1,5 @@
 name: IPTVnator Server
-version: "1.1.0"
+version: "1.2.0"
 slug: iptvnator_server
 description: Synchronisiert Playlist, Favoriten und Verlauf zwischen IPTVnator-Geräten
 url: https://github.com/KilianNeu/iptvnator/tree/ha-addon
@@ -16,5 +16,8 @@ ports_description:
 webui: "http://[HOST]:[PORT:80]"
 options:
   access_token: ""
+  kids_groups: []
 schema:
   access_token: password
+  kids_groups:
+    - str

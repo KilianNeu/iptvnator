@@ -12,3 +12,10 @@ Server speichert die Zugangsdaten der Playlist.
 Der Server merkt sich MDBList-Bewertungen für alle Geräte. Den Schlüssel
 übernimmt er vom ersten Gerät, das einen gültigen mitschickt. Im Hintergrund
 fragt er die Titel der Playlist ab und lässt vom Tageslimit 300 Anfragen übrig.
+
+## Kinderprofil
+
+In einem Kinderprofil zeigt die App nur Gruppen, deren Name eindeutig für Kinder
+ist (Kinder, Kids, Zeichentrick, Cartoon, KiKA und ähnliche). Weitere Gruppen
+lassen sich mit `kids_groups` freigeben: je Eintrag ein Teil des Gruppennamens,
+zum Beispiel `DE | FAMILIE`. Danach die App neu starten.

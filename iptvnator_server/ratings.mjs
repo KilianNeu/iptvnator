@@ -17,11 +17,24 @@ const ORIGIN = env.CLIENT_URL ?? '';
 const HOST = env.MDBLIST_URL ?? 'https://api.mdblist.com';
 const FILL_EVERY_MS = Number(env.RATINGS_FILL_MS ?? 20_000);
 const DAY = 86_400_000;
-const FRESH_MS = 14 * DAY;
+/** Ratings of new titles still move, those of old ones hardly do. */
+const FRESH_NEW_MS = DAY;
+const FRESH_OLD_MS = 7 * DAY;
+const NEW_TITLE_MS = 90 * DAY;
 const BATCH = 100;
 /** The background leaves this much of the daily quota for what is on screen. */
 const RESERVE = 300;
 const MAX_BODY = 8 * 1024 * 1024;
+const VERDICTS = ['great', 'fine', 'bad'];
+/** Parts of further group names a kids profile may see, from the app's options. */
+const KIDS_GROUPS = (() => {
+    try {
+        const list = JSON.parse(env.KIDS_GROUPS ?? '[]');
+        return Array.isArray(list) ? list.map((name) => String(name).trim()).filter(Boolean) : [];
+    } catch {
+        return [];
+    }
+})();
 const SOURCES = ['imdb', 'tomatoes', 'metacritic', 'letterboxd'];
 
 const db = new Database(env.RATINGS_DB ?? '/data/ratings.db');
@@ -43,21 +56,42 @@ CREATE TABLE IF NOT EXISTS picks (
     position INTEGER PRIMARY KEY, type TEXT NOT NULL, tmdb INTEGER NOT NULL,
     title TEXT NOT NULL, year INTEGER, reason TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS groups (
+    playlist TEXT NOT NULL, type TEXT NOT NULL, id INTEGER NOT NULL, name TEXT NOT NULL,
+    PRIMARY KEY (playlist, type, id)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS verdicts (
+    scope TEXT NOT NULL, type TEXT NOT NULL, tmdb INTEGER NOT NULL,
+    title TEXT NOT NULL, verdict TEXT NOT NULL, at INTEGER NOT NULL,
+    PRIMARY KEY (scope, type, tmdb)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
 `);
 
+// Year, genres and age came with 1.2.0; rows from before are asked for again.
+if (!db.pragma('table_info(ratings)').some((column) => column.name === 'genres')) {
+    db.exec(`
+ALTER TABLE ratings ADD COLUMN year INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ratings ADD COLUMN genres TEXT NOT NULL DEFAULT '';
+ALTER TABLE ratings ADD COLUMN age INTEGER NOT NULL DEFAULT 0;
+UPDATE ratings SET at = 1;`);
+}
+
 const sql = {
     one: db.prepare('SELECT score, ratings, at FROM ratings WHERE type = ? AND tmdb = ?'),
-    save: db.prepare('INSERT OR REPLACE INTO ratings VALUES (?, ?, ?, ?, ?)'),
-    since: db.prepare('SELECT tmdb, score FROM ratings WHERE type = ? AND at > ? AND score > 0'),
+    save: db.prepare('INSERT OR REPLACE INTO ratings VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
+    since: db.prepare("SELECT tmdb, score, year, genres FROM ratings WHERE type = ? AND at > ? AND (score > 0 OR year > 0 OR genres <> '')"),
     title: db.prepare('INSERT OR REPLACE INTO titles VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'),
     dropTitles: db.prepare('DELETE FROM titles WHERE playlist = ? AND type = ? AND seen <> ?'),
     due: db.prepare(`
         SELECT t.type, t.tmdb FROM (
             SELECT type, tmdb, MAX(added) AS added FROM titles GROUP BY type, tmdb
         ) t LEFT JOIN ratings r ON r.type = t.type AND r.tmdb = t.tmdb
-        WHERE t.type = ? AND (r.at IS NULL OR r.at < ?)
-        ORDER BY r.at IS NOT NULL, t.added DESC LIMIT ?`),
+        WHERE t.type = @type AND (
+            r.at IS NULL OR r.at < @old
+            OR (r.at < @new AND (t.added > @since OR r.year >= @year))
+        )
+        ORDER BY r.at IS NOT NULL, t.added DESC LIMIT @limit`),
     get: db.prepare('SELECT value FROM state WHERE key = ?'),
     set: db.prepare('INSERT OR REPLACE INTO state VALUES (?, ?)'),
     picks: db.prepare(`
@@ -107,7 +141,10 @@ async function askMdblist(type, ids, key) {
     db.transaction(() => {
         for (const id of ids) {
             const row = byId.get(id);
-            sql.save.run(type, id, scoreOf(row), JSON.stringify(ratingsOf(row)), now);
+            sql.save.run(
+                type, id, scoreOf(row), JSON.stringify(ratingsOf(row)), now,
+                yearOf(row), genresOf(row), Math.max(0, Number(row?.age_rating) || 0)
+            );
         }
     })();
     return 'ok';
@@ -131,6 +168,45 @@ function limited(retryAfter) {
 function scoreOf(row) {
     const score = Number(row?.score_average ?? 0) || Number(row?.score ?? 0);
     return score > 0 && score <= 100 ? Math.round(score) : 0;
+}
+
+function yearOf(row) {
+    const year = Number(row?.year) || Number(String(row?.released ?? '').slice(0, 4));
+    return year > 1870 && year < 2200 ? year : 0;
+}
+
+/** Genres come as `{ id, title }`, elsewhere as plain names. */
+function genresOf(row) {
+    const list = Array.isArray(row?.genres) ? row.genres : [];
+    return list
+        .map((genre) => String(genre?.title ?? genre?.name ?? genre ?? '').toLowerCase().replaceAll('-', ' ').trim())
+        .filter((genre) => /^[a-z &]{2,40}$/.test(genre))
+        .join(',');
+}
+
+/**
+ * Every title with its score, year and genres. The genres are numbers whose
+ * bits stand for the names in `genres`: thousands of titles, one small answer.
+ */
+function listScores(type, since) {
+    const at = Date.now();
+    const names = [];
+    const masks = new Map();
+    const maskOf = (text) => {
+        if (!masks.has(text)) {
+            let mask = 0;
+            for (const name of text ? new Set(text.split(',')) : []) {
+                if (!names.includes(name) && names.length < 50) names.push(name);
+                const bit = names.indexOf(name);
+                if (bit >= 0) mask += 2 ** bit;
+            }
+            masks.set(text, mask);
+        }
+        return masks.get(text);
+    };
+    const scores = sql.since.raw().all(type, since)
+        .map(([id, score, year, genres]) => [id, score, year, maskOf(genres)]);
+    return { at, genres: names, scores };
 }
 
 /** Batch answers give Letterboxd out of 10, a single title out of 5. */
@@ -217,8 +293,60 @@ function listPicks(all) {
         mediaType: row.type, tmdbId: row.tmdb, title: row.title, year: row.year,
         reason: row.reason, score: row.score ?? 0, ...(row.copy ? JSON.parse(row.copy) : {}),
     }));
-    return { items: all ? items : items.filter((item) => item.playlistId) };
+    if (all) return { items };
+    // What somebody has rated has been seen.
+    const seen = new Set(db.prepare('SELECT type, tmdb FROM verdicts').all().map((row) => `${row.type}:${row.tmdb}`));
+    return {
+        items: items.filter((item) => item.playlistId && !seen.has(`${item.mediaType}:${item.tmdbId}`)),
+    };
 }
+
+/** The names behind the category numbers of the titles, films, series and live. */
+function saveGroups({ playlistId, mediaType, rows }) {
+    if (
+        typeof playlistId !== 'string' || !playlistId || playlistId.length > 200 ||
+        !['movie', 'show', 'live'].includes(mediaType) || !Array.isArray(rows) || rows.length > 5000
+    ) return null;
+    const insert = db.prepare('INSERT OR REPLACE INTO groups VALUES (?, ?, ?, ?)');
+    db.transaction(() => {
+        db.prepare('DELETE FROM groups WHERE playlist = ? AND type = ?').run(playlistId, mediaType);
+        for (const [id, name] of rows) {
+            if (Number(id) > 0) insert.run(playlistId, mediaType, Number(id), String(name ?? '').slice(0, 200));
+        }
+    })();
+    return { ok: true };
+}
+
+const listGroups = () => ({
+    items: db.prepare(`
+        SELECT g.type AS mediaType, g.id, g.name, (
+            SELECT COUNT(*) FROM titles t
+            WHERE t.playlist = g.playlist AND t.type = g.type AND t.category = g.id
+        ) AS titles FROM groups g ORDER BY g.type, g.name`).all(),
+});
+
+/** One person's answer to "how was it?"; `verdict: null` takes it back. */
+function saveVerdict({ scope, mediaType, tmdbId, title, verdict }) {
+    if (
+        typeof scope !== 'string' || !scope || scope.length > 100 ||
+        (mediaType !== 'movie' && mediaType !== 'show') || !(Number(tmdbId) > 0) ||
+        (verdict !== null && !VERDICTS.includes(verdict))
+    ) return null;
+    if (verdict === null) {
+        db.prepare('DELETE FROM verdicts WHERE scope = ? AND type = ? AND tmdb = ?').run(scope, mediaType, Number(tmdbId));
+    } else {
+        db.prepare('INSERT OR REPLACE INTO verdicts VALUES (?, ?, ?, ?, ?, ?)').run(
+            scope, mediaType, Number(tmdbId), String(title ?? '').slice(0, 300), verdict, Date.now()
+        );
+    }
+    return { ok: true };
+}
+
+const listVerdicts = (scope) => ({
+    items: db.prepare(`
+        SELECT scope, type AS mediaType, tmdb AS tmdbId, title, verdict, at
+        FROM verdicts WHERE ? IS NULL OR scope = ? ORDER BY at DESC`).all(scope, scope),
+});
 
 /** For whoever writes the picks: what is in the library, best first. */
 function search(params) {
@@ -227,11 +355,12 @@ function search(params) {
     return {
         items: db.prepare(`
             SELECT t.tmdb AS tmdbId, MIN(t.title) AS title, MAX(t.added) AS added,
-                COALESCE(r.score, 0) AS score
+                COALESCE(r.score, 0) AS score, r.year, r.genres, r.age
             FROM titles t LEFT JOIN ratings r ON r.type = t.type AND r.tmdb = t.tmdb
             WHERE t.type = ? AND t.title LIKE ? ESCAPE '\\' AND COALESCE(r.score, 0) >= ?
+                AND COALESCE(r.genres, '') LIKE ? AND COALESCE(r.year, 0) >= ?
             GROUP BY t.tmdb ORDER BY score DESC, added DESC LIMIT ?`)
-            .all(type, text, Number(params.get('min')) || 0, Math.min(Number(params.get('limit')) || 50, 500)),
+            .all(type, text, Number(params.get('min')) || 0, `%${params.get('genre') ?? ''}%`, Number(params.get('year')) || 0, Math.min(Number(params.get('limit')) || 50, 500)),
     };
 }
 
@@ -256,7 +385,11 @@ async function fill() {
     filling = true;
     try {
         for (const type of ['movie', 'show']) {
-            const ids = sql.due.all(type, Date.now() - FRESH_MS, BATCH).map((row) => row.tmdb);
+            const now = Date.now();
+            const ids = sql.due.all({
+                type, limit: BATCH, old: now - FRESH_OLD_MS, new: now - FRESH_NEW_MS,
+                since: (now - NEW_TITLE_MS) / 1000, year: new Date(now).getFullYear() - 1,
+            }).map((row) => row.tmdb);
             if (!ids.length) continue;
             const before = remaining;
             const answer = await askMdblist(type, ids, key);
@@ -309,12 +442,13 @@ createServer(async (request, response) => {
         const route = `${request.method} ${url.pathname}`;
         if (route === 'GET /ratings/scores') {
             const type = url.searchParams.get('type') === 'show' ? 'show' : 'movie';
-            const now = Date.now();
-            const since = Number(url.searchParams.get('since')) || 0;
-            return send(200, { at: now, scores: sql.since.raw().all(type, since) });
+            return send(200, listScores(type, Number(url.searchParams.get('since')) || 0));
         }
         if (route === 'GET /ratings/picks') return send(200, listPicks(url.searchParams.has('all')));
         if (route === 'GET /ratings/search') return send(200, search(url.searchParams));
+        if (route === 'GET /ratings/groups') return send(200, listGroups());
+        if (route === 'GET /ratings/kids') return send(200, { groups: KIDS_GROUPS });
+        if (route === 'GET /ratings/verdicts') return send(200, listVerdicts(url.searchParams.get('scope')));
         if (route === 'GET /ratings/status') return send(200, status());
         if (request.method !== 'POST') return send(404, { status: 'error' });
         const body = await readBody(request);
@@ -322,6 +456,8 @@ createServer(async (request, response) => {
         const answer =
             url.pathname === '/ratings/mdblist' ? await mdblist(body)
             : url.pathname === '/ratings/titles' ? saveTitles(body)
+            : url.pathname === '/ratings/groups' ? saveGroups(body)
+            : url.pathname === '/ratings/verdicts' ? saveVerdict(body)
             : url.pathname === '/ratings/picks' ? savePicks(body)
             : undefined;
         if (answer === undefined) return send(404, { status: 'error' });

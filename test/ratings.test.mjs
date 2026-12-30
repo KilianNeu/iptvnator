@@ -16,10 +16,10 @@ const mdb = createServer(async (q, s) => {
     if (key !== 'good') { s.writeHead(403, h); return s.end('{}'); }
     if (refuse) { s.writeHead(429, { ...h, 'Retry-After': '1' }); return s.end('{}'); }
     s.writeHead(200, h);
-    s.end(JSON.stringify(ids.filter((id) => id !== 404).map((id) => ({ ids: { tmdb: id }, score: 10, score_average: id % 100, ratings: [{ source: 'imdb', value: 7.4 }, { source: 'letterboxd', value: 7.8 }, { source: 'trakt', value: 80 }] }))));
+    s.end(JSON.stringify(ids.filter((id) => id !== 404).map((id) => ({ ids: { tmdb: id }, year: 1990 + (id % 40), genres: [{ id: 1, title: 'action' }, { id: 2, title: id % 2 ? 'science-fiction' : 'drama' }], age_rating: 12, score: 10, score_average: id % 100, ratings: [{ source: 'imdb', value: 7.4 }, { source: 'letterboxd', value: 7.8 }, { source: 'trakt', value: 80 }] }))));
 }).listen(0);
 await new Promise((r) => mdb.once('listening', r));
-const child = spawn(process.execPath, ['iptvnator_server/ratings.mjs'], { stdio: 'inherit', env: { ...process.env, RATINGS_PORT: '3199', RATINGS_DB: join(mkdtempSync(join(tmpdir(), 'r-')), 'r.db'), RATINGS_FILL_MS: '300', MDBLIST_URL: `http://127.0.0.1:${mdb.address().port}`, IPTVNATOR_ACCESS_TOKEN: 'secret-token', CLIENT_URL: 'http://127.0.0.1:43330' } });
+const child = spawn(process.execPath, ['iptvnator_server/ratings.mjs'], { stdio: 'inherit', env: { ...process.env, RATINGS_PORT: '3199', KIDS_GROUPS: '["DE | FAMILIE", " "]', RATINGS_DB: join(mkdtempSync(join(tmpdir(), 'r-')), 'r.db'), RATINGS_FILL_MS: '300', MDBLIST_URL: `http://127.0.0.1:${mdb.address().port}`, IPTVNATOR_ACCESS_TOKEN: 'secret-token', CLIENT_URL: 'http://127.0.0.1:43330' } });
 const call = async (path, body, token = 'secret-token') => {
     const r = await fetch(`http://127.0.0.1:3199/ratings/${path}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}`, Origin: 'http://127.0.0.1:43330' }, body: body && JSON.stringify(body) });
     return { code: r.status, origin: r.headers.get('access-control-allow-origin'), ...(await r.json()) };
@@ -74,4 +74,33 @@ test('the background keeps a reserve, a refusal pauses and known scores stay', a
     refuse = true;
     assert.equal((await call('mdblist', { mediaType: 'show', tmdbIds: [61] })).status, 'limit');
     assert.equal((await call('mdblist', { mediaType: 'movie', tmdbIds: [150, 99999] })).scores[150], 50);
+});
+
+test('verdicts belong to a person and take a title out of the picks', async () => {
+    const film = { scope: 'shared', mediaType: 'movie', tmdbId: 10099, title: 'Da' };
+    assert.equal((await call('verdicts', { ...film, verdict: 'super' })).code, 400);
+    assert.equal((await call('picks')).items.length, 1);
+    await call('verdicts', { ...film, verdict: 'great' });
+    assert.equal((await call('verdicts?scope=shared')).items[0].verdict, 'great');
+    assert.equal((await call('verdicts?scope=other')).items.length, 0);
+    assert.equal((await call('verdicts')).items.length, 1);
+    assert.equal((await call('picks')).items.length, 0);
+    await call('verdicts', { ...film, verdict: null });
+    assert.equal((await call('verdicts')).items.length, 0);
+    assert.equal((await call('picks')).items.length, 1);
+});
+test('groups and the kids option', async () => {
+    assert.deepEqual((await call('kids')).groups, ['DE | FAMILIE']);
+    await call('groups', { playlistId: 'a', mediaType: 'movie', rows: [[7, 'DE | KINDER'], [8, 'Alt']] });
+    await call('groups', { playlistId: 'a', mediaType: 'movie', rows: [[7, 'DE | KINDER']] });
+    assert.deepEqual((await call('groups')).items, [{ mediaType: 'movie', id: 7, name: 'DE | KINDER', titles: 99 }]);
+});
+
+test('scores carry year and genres in small numbers', async () => {
+    const { genres, scores } = await call('scores?type=movie');
+    const [, score, year, mask] = scores.find(([id]) => id === 10099);
+    assert.equal(score, 99);
+    assert.equal(year, 1990 + (10099 % 40));
+    assert.deepEqual(genres.filter((_, bit) => Math.floor(mask / 2 ** bit) % 2).sort(), ['action', 'science fiction']);
+    assert.equal((await call('search?genre=science&min=99')).items[0].tmdbId, 10099);
 });

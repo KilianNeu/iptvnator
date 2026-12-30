@@ -7,6 +7,8 @@ if [ "${#IPTVNATOR_ACCESS_TOKEN}" -lt 8 ]; then
     exit 1
 fi
 export IPTVNATOR_ACCESS_TOKEN
+KIDS_GROUPS="$(node -p 'JSON.stringify(JSON.parse(require("node:fs").readFileSync("/data/options.json","utf8")).kids_groups || [])')"
+export KIDS_GROUPS
 
 # The TV shell's page is served from this loopback origin.
 export CLIENT_URL="http://127.0.0.1:43330"
