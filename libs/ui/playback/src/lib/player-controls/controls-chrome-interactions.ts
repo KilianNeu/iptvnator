@@ -84,8 +84,7 @@ export class ControlsChromeInteractions {
      * this is the only place that hands ownership back to the keyboard.
      */
     onKeyDown(): void {
-        this.focused.set(true);
-        this.config.reveal({ scheduleHide: false });
+        this.holdForKeyboard();
     }
 
     /**
@@ -119,8 +118,18 @@ export class ControlsChromeInteractions {
             this.config.reveal();
             return;
         }
-        this.focused.set(true);
-        this.config.reveal({ scheduleHide: false });
+        this.holdForKeyboard();
+    }
+
+    /**
+     * A keyboard pins the bar while its focus is in there. On a TV the remote's
+     * focus is always somewhere, mostly on Pause: there every key press shows
+     * the bar anew and it goes away by itself, like in any TV player.
+     */
+    private holdForKeyboard(): void {
+        const pins = !('__tvShell' in globalThis);
+        this.focused.set(pins);
+        this.config.reveal({ scheduleHide: !pins });
     }
 
     onFocusOut(event: FocusEvent): void {

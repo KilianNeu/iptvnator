@@ -1,6 +1,8 @@
 import { signal } from '@angular/core';
 
 const HIDE_CONTROLS_DELAY_MS = 2500;
+/** Walking to a control with a remote takes longer than with a pointer. */
+const TV_HIDE_CONTROLS_DELAY_MS = 5000;
 
 export interface RevealOptions {
     /** When false, reveals and clears any pending auto-hide without rescheduling. */
@@ -20,7 +22,9 @@ export class ControlsVisibility {
 
     constructor(
         private readonly canHide: () => boolean,
-        private readonly delayMs = HIDE_CONTROLS_DELAY_MS
+        private readonly delayMs = '__tvShell' in globalThis
+            ? TV_HIDE_CONTROLS_DELAY_MS
+            : HIDE_CONTROLS_DELAY_MS
     ) {}
 
     reveal(options: RevealOptions = {}): void {
