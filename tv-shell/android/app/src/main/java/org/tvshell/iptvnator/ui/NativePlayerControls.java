@@ -138,6 +138,16 @@ final class NativePlayerControls {
 
     boolean handleKeyEvent(KeyEvent event) {
         if (event.getAction() != KeyEvent.ACTION_DOWN || dialog != null) return false;
+        // Once the controls have faded nothing on the screen has the focus, so no view would
+        // hear the remote: OK, Left, Right and Down bring them back, with Pause selected.
+        if (revealsControls(event.getKeyCode()) && playerView.getUseController()
+            && !playerView.isControllerFullyVisible() && !bar.hasFocus()) {
+            playerView.showController();
+            View pause = playerView.findViewById(androidx.media3.ui.R.id.exo_play_pause);
+            pause.requestFocus();
+            pause.post(pause::requestFocus);
+            return true;
+        }
         if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP && !bar.hasFocus()) {
             playerView.showController();
             (audio.isEnabled() ? audio : activity.findViewById(R.id.native_back)).requestFocus();
@@ -149,6 +159,12 @@ final class NativePlayerControls {
             return true;
         }
         return false;
+    }
+
+    private static boolean revealsControls(int key) {
+        return key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER
+            || key == KeyEvent.KEYCODE_NUMPAD_ENTER || key == KeyEvent.KEYCODE_DPAD_LEFT
+            || key == KeyEvent.KEYCODE_DPAD_RIGHT || key == KeyEvent.KEYCODE_DPAD_DOWN;
     }
 
     void showError() {

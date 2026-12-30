@@ -19,6 +19,13 @@ describe('language of a provider category', () => {
         'EX-YU | FILMOVI',
         'Netflix France',
         'BOLLYWOOD HINDI',
+        'PT/BR SERIE',
+        'PT/BR - TERROR',
+        'QC - ANIMATION',
+        'LA - INFANTILES',
+        'BELGIUM KIDS (FR)',
+        'ASIA MOVIES (MULTI-SUBS)',
+        'SUOMI SARJA',
     ])('drops %s', (name) => expect(categoryLanguage(name)).toBe('foreign'));
 
     it.each([
@@ -28,12 +35,20 @@ describe('language of a provider category', () => {
         'GERMAN 4K',
         'UK SERIES',
         'MULTI SUBS',
+        'TOP KIDS BLURAY (MULTI-SUBS)',
+        'GERMANY SERIE',
+        'ENGLISH SERIES (TR)',
     ])('keeps %s', (name) => expect(categoryLanguage(name)).toBe('kept'));
 
     it.each(['NETFLIX', 'KINO 4K', 'Anime', 'NEU IM PROGRAMM', 'No Name', ''])(
         'does not know %s',
         (name) => expect(categoryLanguage(name)).toBe('unknown')
     );
+});
+
+it('counts Joyn as German', () => {
+    expect(isGermanCategory('JOYN SERIES')).toBe(true);
+    expect(isGermanCategory('NETFLIX SERIES')).toBe(false);
 });
 
 describe('dropping rows', () => {
