@@ -135,7 +135,7 @@ check(
     'provider requests stay on the device'
 );
 check(
-    (await home('status')).titles === 41,
+    (await home('status')).titles === 42,
     `reported titles: ${(await home('status')).titles}`
 );
 

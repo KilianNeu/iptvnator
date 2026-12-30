@@ -36,9 +36,9 @@ const TEXT = {
         limit: 'Saved. The daily limit of this key is used up.',
         error: 'Saved, but MDBList cannot be reached right now.',
         storage: 'The key could not be saved on this device.',
-        language: 'German and English titles only',
+        language: 'German and English groups only',
         languageAbout:
-            'Hides movies and series marked with another language. Titles without a language stay visible.',
+            'Hides movie and series groups marked with another language. Groups without a language stay visible.',
     },
     de: {
         title: 'Bewertungen (MDBList)',
@@ -54,9 +54,9 @@ const TEXT = {
         error: 'Gespeichert, aber MDBList ist gerade nicht erreichbar.',
         storage:
             'Der Schlüssel konnte auf diesem Gerät nicht gespeichert werden.',
-        language: 'Nur deutsche und englische Titel',
+        language: 'Nur deutsche und englische Gruppen',
         languageAbout:
-            'Blendet Filme und Serien aus, die mit einer anderen Sprache gekennzeichnet sind. Titel ohne Sprachangabe bleiben sichtbar.',
+            'Blendet Film- und Seriengruppen aus, die mit einer anderen Sprache gekennzeichnet sind. Gruppen ohne Sprachangabe bleiben sichtbar.',
     },
 } satisfies Record<string, Record<CardState | string, string>>;
 

@@ -38,6 +38,7 @@ import {
 import { CoverTitlesService } from '../../cover-titles/cover-titles.service';
 import { StateViewComponent } from '@iptvnator/ui/state';
 import { resolveGridYear } from './grid-card-year';
+import { gridPosterSource } from './grid-poster-source';
 import { createGridWindow } from './grid-window.controller';
 
 interface GridListItem {
@@ -201,6 +202,7 @@ export class GridListComponent {
         normalizeArtworkUrl(item.poster_url) ??
         normalizeArtworkUrl(item.cover) ??
         normalizeArtworkUrl(item.stream_icon);
+    protected readonly posterSource = gridPosterSource;
     protected readonly hasActiveSearch = computed(
         () => (this.searchTerm() ?? '').trim().length > 0
     );

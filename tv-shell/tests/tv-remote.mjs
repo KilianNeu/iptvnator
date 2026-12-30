@@ -22,7 +22,7 @@ const SHOTS = opt('--shots', join(dirname(fileURLToPath(import.meta.url)), 'shot
 const PROVIDER = opt('--provider', 'http://127.0.0.1:43331');
 mkdirSync(SHOTS, { recursive: true });
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, hasTouch: false });
 const page = await context.newPage();
 const consoleErrors = [];
@@ -136,10 +136,15 @@ await key('Enter');
 await page.waitForURL('**/workspace/sources');
 const addM3u = page.getByRole('button', { name: 'Add M3U', exact: true });
 await expect(addM3u).toBeVisible();
-// Down enters the paste field. Right reaches its action, which has the
-// same name as the header button. Down then visits the source types.
+// OK moves the ring from the rail to the page. Down enters the paste field, Right
+// reaches its action, which has the same name as the header button. Down then
+// visits the source types.
 const welcome = page.locator('app-welcome-paste');
-await key('ArrowDown', 3);
+await expect
+    .poll(() => page.evaluate(() => !!document.activeElement.closest('.app-rail')))
+    .toBe(false);
+for (let i = 0; i < 6 && !(await welcome.getByRole('textbox').evaluate((field) => field === document.activeElement)); i++)
+    await key(i < 4 ? 'ArrowDown' : 'ArrowRight');
 await expect(welcome.getByRole('textbox')).toBeFocused();
 await key('ArrowRight');
 await expect(welcome.getByRole('button', { name: 'Add source', exact: true })).toBeFocused();

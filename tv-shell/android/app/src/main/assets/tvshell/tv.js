@@ -116,6 +116,8 @@
         // The "select a channel" placeholder bobs its icon forever: 60 compositor frames a second on
         // an idle list, and extra style work on every D-pad step while it shows.
         'body.tv-shell .empty-state-icon{animation:none!important}' +
+        // The detail page fades and slides in over a full-width picture.
+        'body.tv-shell app-content-hero *,body.tv-shell app-portal-detail-shell,body.tv-shell app-portal-detail-shell *{animation:none!important;transition:none!important}' +
         // Dashboard hero: the slideshow still advances every 8 s (the active dot's fill animation ends
         // and the app moves on), but as a cut: no 700 ms crossfade, no 8 s zoom of a full-width image,
         // no entrance animation, and the dot fills in one step. An idle home screen then draws about
@@ -345,11 +347,12 @@
             weightedDistance(majorAxisDistance(dir, src, r2), minorAxisDistance(dir, src, r2));
     }
 
-    function findNext(dir, srcRect, scope, exclude) {
+    function findNext(dir, srcRect, scope, exclude, accept) {
         var list = candidates(scope, exclude, true);
         var best = null;
         for (var i = 0; i < list.length; i++) {
             var c = list[i];
+            if (accept && !accept(c.el)) continue;
             if (exclude && (exclude.contains(c.el) || c.el.contains(exclude))) {
                 // nested: a card and the button inside it. Allow leaving a child
                 // for its parent only when the parent is in the direction.
@@ -579,6 +582,87 @@
         return content && isVisible(content) ? content : null;
     }
 
+    // ---- the shell's four regions ------------------------------------------------
+    //
+    //   rail | panel | header
+    //        |       | page
+    //
+    // Geometry alone lets the ring slip from the end of a page into the list beside it. A step
+    // stays in its region as long as that has anything further, and only leaves it the way the
+    // regions lie: sideways between rail, panel and page, up into the header.
+    var REGION_EXITS = {
+        rail: { right: ['panel', 'page'] },
+        panel: { left: ['rail'], right: ['page'], up: ['header'] },
+        page: { left: ['panel', 'rail'], up: ['header'] },
+        header: { left: ['rail'], down: ['page', 'panel'] }
+    };
+
+    function regionOf(el) {
+        if (!el || !el.closest) return '';
+        if (el.closest('main')) return 'page';
+        if (el.closest('.app-rail')) return 'rail';
+        if (el.closest('app-workspace-shell-context-sidebar,.context-panel')) return 'panel';
+        return el.closest('header') ? 'header' : '';
+    }
+
+    /** `next`, unless it lies in a region this step must not enter; then the right one, or null. */
+    function keepRegion(dir, src, from, next) {
+        var home = regionOf(from);
+        if (!home) return next;
+        var target = next ? regionOf(next) : '';
+        if (next && (!target || target === home)) {
+            // Past the last card of a row there is nothing; the row below or above is no neighbour.
+            var sideways = dir === 'left' || dir === 'right';
+            var grid = sideways && target === 'page' && from.closest('app-grid-list');
+            if (!grid || beamsOverlap(dir, src, next.getBoundingClientRect())) return next;
+        }
+        var ahead = function (names) {
+            var margin = dir === 'up' ? 'top' : dir === 'down' ? 'bottom' : dir;
+            reach[margin] = dir === 'up' || dir === 'down' ? window.innerHeight : 0;
+            try {
+                var found = findNext(dir, src, document, from, function (el) { return names.indexOf(regionOf(el)) >= 0; });
+                return found && found.el;
+            } finally {
+                reach[margin] = 0;
+            }
+        };
+        if (dir === 'up' || dir === 'down') {
+            var inside = ahead([home]);
+            if (inside) return inside;
+            // More of this region below or above the fold: scroll first.
+            if (canScrollFurther(from, dir)) return null;
+        }
+        var exits = (REGION_EXITS[home] || {})[dir] || [];
+        for (var i = 0; i < exits.length; i++) {
+            if (target === exits[i]) return next;
+            var entry = ahead([exits[i]]) || (dir === 'left' || dir === 'right' ? regionEntry(exits[i]) : null);
+            if (entry) return entry;
+        }
+        return null;
+    }
+
+    function canScrollFurther(el, dir) {
+        var scroller = scrollableAncestor(el, dir);
+        if (!scroller || !regionOf(scroller)) return false;
+        return dir === 'up' ? scroller.scrollTop > 1 : scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1;
+    }
+
+    var CURRENT_ENTRY = '.is-active,.active,.selected,.category-item--selected,[aria-current]:not([aria-current="false"])';
+
+    /** Where a region is entered sideways: its current entry, else whatever comes first. */
+    function regionEntry(name, currentOnly) {
+        var root = document.querySelector(name === 'rail' ? '.app-rail' : name === 'panel' ? 'app-workspace-shell-context-sidebar,.context-panel' : 'main');
+        if (!root) return null;
+        var current = name === 'page' ? null : root.querySelector(CURRENT_ENTRY);
+        if (current && !current.matches(CANDIDATE_SELECTOR)) current = current.querySelector(CANDIDATE_SELECTOR);
+        if (current && qualifies(current)) return current;
+        if (currentOnly) return null;
+        var entry = name === 'panel' && root.querySelector('.nav-item');
+        if (entry && qualifies(entry)) return entry;
+        var list = candidates(root, null);
+        return list.length ? list[0].el : null;
+    }
+
     /** The closest qualifying element of scope straight ahead of src (overlapping its beam). */
     function nearestInBeam(dir, src, scope, exclude) {
         var list = candidates(scope, exclude, true);
@@ -683,6 +767,49 @@
             setFocus(target);
             log('category -> channel list');
         })();
+    }
+
+    /**
+     * OK on a rail icon or on a movie or series category: once the page behind it is drawn, the
+     * ring moves on to it. Any key or a moved focus in between keeps it where the viewer put it.
+     */
+    function followSelection(from, target) {
+        var started = performance.now(), keys = keyPresses, last = null, same = 0;
+        (function wait() {
+            if (performance.now() - started > 8000 || keyPresses !== keys) return;
+            var active = document.activeElement;
+            if (active !== from && active !== document.body) return;
+            var el = target();
+            // Drawn twice in a row: Angular replaces the page while it loads.
+            same = el && el === last ? same + 1 : 0;
+            last = el;
+            if (same < 2) return void setTimeout(wait, 120);
+            setFocus(el, { silent: true });
+        })();
+    }
+
+    /** The page of a rail icon: its list's current entry, or its first control. */
+    function railTarget(path) {
+        return function () {
+            if (location.pathname === path || document.querySelector('main [aria-busy="true"]')) return null;
+            var panel = regionEntry('panel');
+            if (panel) return panel;
+            var page = contentScope(document);
+            var list = page ? candidates(page, null) : [];
+            return list.length ? list[0].el : null;
+        };
+    }
+
+    function gridTarget(before) {
+        var started = performance.now();
+        return function () {
+            var grid = document.querySelector('main app-grid-list');
+            if (!grid || grid.getAttribute('aria-busy') === 'true') return null;
+            var card = grid.querySelector('.grid-list__item,mat-card');
+            // The same first card can stay when the category did not change.
+            if (!card || (card === before && performance.now() - started < 900)) return null;
+            return qualifies(card) ? card : null;
+        };
     }
 
     var LAST_LIVE_KEY = 'tvshell.lastLiveCategory:';
@@ -791,14 +918,6 @@
             reach.top = reach.right = reach.bottom = reach.left = 0;
             if (heldBar) heldBar.removeAttribute('inert');
         }
-        // Settings sits at the foot of the side rail, further from its neighbour icon than the
-        // category list beside it. Up and Down pass that list; the rail's last icon is the end.
-        var rail = (dir === 'down' || dir === 'up') && exclude && exclude.closest('.app-rail');
-        if (rail && next && next.el.closest('app-workspace-context-panel')) {
-            var inRail = findNext(dir, src, rail, exclude);
-            if (!inRail) return true;
-            next = inRail;
-        }
         // Down from the page's last control goes to Save, not across into the settings nav.
         var barPage = heldBar && heldBar.closest('main');
         if (barPage && next && exclude && barPage.contains(exclude) && !barPage.contains(next.el)) next = null;
@@ -898,12 +1017,20 @@
         // The player beside the list, its error overlay included, stays reachable.
         var fromRow = exclude && exclude.closest && exclude.closest('.channel-list-item');
         if (dir === 'right' && fromRow && exclude !== rowMain(fromRow) && next && shellBar(next.el)) return true;
+        if (exclude && scope === document) {
+            var kept = keepRegion(dir, src, exclude, next && next.el);
+            // The rail and the list are entered at the page's own entry, not at the icon or the
+            // toolbar button that happens to be level with the source.
+            var entered = kept && (dir === 'left' || dir === 'right') ? regionOf(kept) : '';
+            if ((entered === 'rail' || entered === 'panel') && entered !== regionOf(exclude)) kept = regionEntry(entered, true) || kept;
+            next = kept ? { el: kept } : null;
+        }
         if (next) {
             setFocus(next.el);
             revealAboveUnsavedBar(next.el);
             return true;
         }
-        if (!retried) {
+        if (!retried && !((dir === 'left' || dir === 'right') && exclude && regionOf(exclude) === 'page' && exclude.closest('app-grid-list'))) {
             var scroller = scrollableAncestor(exclude || (scope === document ? document.body : scope), dir);
             var virtualList = exclude && /^cdk-virtual-scroll-viewport$/i.test(scroller && scroller.tagName);
             if (scroller && scrollInDirection(scroller, dir, virtualList ? exclude : null)) {
@@ -1238,6 +1365,11 @@
             var catItem = active.closest && active.closest('.category-item');
             if (catItem && liveRoute(location.pathname)) {
                 focusChannelsAfterCategory(active);
+            }
+            if (!touchLayout && active.closest('.app-rail a[href]') && active.getAttribute('href') !== location.pathname) {
+                followSelection(active, railTarget(location.pathname));
+            } else if (!touchLayout && active.closest('.category-item,.category-all-row') && /\/(vod|series)(\/|$)/.test(location.pathname)) {
+                followSelection(active, gridTarget(document.querySelector('main app-grid-list .grid-list__item,main app-grid-list mat-card')));
             }
             var playingRow = active.closest && active.closest('.channel-list-item.active');
             if (playingRow && active === rowMain(playingRow) && !document.fullscreenElement) {
@@ -2075,6 +2207,17 @@
         }, 350);
     }
 
+    /** The app parks the focus on a detail page as a whole: Play is what the viewer came for. */
+    function enterDetail(shell) {
+        var tries = 0, keys = keyPresses;
+        (function wait() {
+            if (document.activeElement !== shell || keyPresses !== keys) return;
+            var play = shell.querySelector('.play-btn');
+            if (play && qualifies(play)) return void setFocus(play, { silent: true });
+            if (++tries < 40) setTimeout(wait, 100);
+        })();
+    }
+
     function installFocusMirror() {
         // Keep the ring on whatever the app focuses itself (dialog autofocus...).
         document.addEventListener('focusin', function (e) {
@@ -2084,6 +2227,8 @@
             for (var i = 0; i < previous.length; i++) if (previous[i] !== t) previous[i].classList.remove(FOCUS_CLASS);
             paintFocus(t);
             lastRect = rectOf(t);
+            if (!touchLayout && t.closest('main') && t.querySelector('app-portal-detail-shell,.play-btn') && isContainerFocus(t)) enterDetail(t);
+            else if (!touchLayout && t.closest('app-portal-detail-shell') && isContainerFocus(t)) enterDetail(t.closest('app-portal-detail-shell'));
         }, true);
         // When the focused element disappears (virtual scroll recycling, route
         // change), re-establish focus near the previous position.

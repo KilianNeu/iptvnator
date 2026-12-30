@@ -1,8 +1,8 @@
 /**
- * Providers mark the language of a movie or series category, and often of each
- * title, with a leading tag: "FR | ACTION", "|TR| Dizi", "[PL] Film". Only rows
- * that carry the tag of another language are dropped; rows without a known tag
- * stay, because a German title must never disappear.
+ * Providers group movies and series by language and mark the group: "FR | ACTION",
+ * "|TR| Dizi", "[PL] Film". Groups marked with another language than German or
+ * English are dropped. Unmarked groups stay, and so does every title of a group
+ * that stays, wherever it was made.
  */
 const STORAGE = 'iptvnator.catalog.languages';
 
@@ -41,16 +41,6 @@ export function categoryLanguage(name: string): Language {
     return FOREIGN_WORDS.test(upper) ? 'foreign' : 'unknown';
 }
 
-/** Titles count by their tag alone: "The French Dispatch" is no French film. */
-export function isForeignTitle(name: string): boolean {
-    const tag = tagOf(name);
-    if (!tag || !FOREIGN_CODES.has(tag)) return false;
-    // "IT: Chapter Two" and "IT - Welcome to Derry" are Stephen King's.
-    return !/^\W*IT\s*[:\-–]\s*(chapter|kapitel|teil|part|welcome|willkommen|es\b)/i.test(
-        name
-    );
-}
-
 /** On by default, and only in the TV shell. */
 export function onlyGermanAndEnglish(): boolean {
     if (!('__tvShell' in globalThis)) return false;
@@ -79,29 +69,18 @@ export function dropForeignCategories<T extends Category>(rows: T[]): T[] {
     return kept.length ? kept : rows;
 }
 
-/** `categories` are the ones left by {@link dropForeignCategories}. */
-export function dropForeignTitles<
-    T extends {
-        category_id?: string | number;
-        name?: unknown;
-        title?: unknown;
-    },
->(rows: T[], categories: readonly Category[] | undefined): T[] {
+/**
+ * Rows of the dropped categories go with them; a French film in a German group
+ * stays. `categories` are the ones left by {@link dropForeignCategories}.
+ */
+export function dropForeignTitles<T extends { category_id?: string | number }>(
+    rows: T[],
+    categories: readonly Category[] | undefined
+): T[] {
     if (!onlyGermanAndEnglish() || !categories?.length) return rows;
-    const languages = new Map(
-        categories.map((category) => [
-            String(category.category_id),
-            categoryLanguage(category.category_name ?? ''),
-        ])
+    const ids = new Set(categories.map((row) => String(row.category_id)));
+    const kept = rows.filter(
+        (row) => !row.category_id || ids.has(String(row.category_id))
     );
-    const kept = rows.filter((row) => {
-        const language = languages.get(String(row.category_id));
-        // A row without a known category is shown as before.
-        if (language === undefined) return !row.category_id;
-        return (
-            language === 'kept' ||
-            !isForeignTitle(String(row.name ?? row.title ?? ''))
-        );
-    });
     return kept.length ? kept : rows;
 }

@@ -2,7 +2,6 @@ import {
     categoryLanguage,
     dropForeignCategories,
     dropForeignTitles,
-    isForeignTitle,
     setOnlyGermanAndEnglish,
 } from './catalog-language';
 
@@ -34,20 +33,6 @@ describe('language of a provider category', () => {
     );
 });
 
-it('reads titles by their tag only', () => {
-    expect(isForeignTitle('FR - Le Film (2026)')).toBe(true);
-    expect(isForeignTitle('|TR| Film')).toBe(true);
-    for (const title of [
-        'IT: Chapter Two',
-        'IT - Welcome to Derry',
-        'The French Dispatch',
-        'DE - Der Film',
-        'No Time to Die',
-        'Es',
-    ])
-        expect(isForeignTitle(title)).toBe(false);
-});
-
 describe('dropping rows', () => {
     const categories = [
         { category_id: '1', category_name: 'DE | FILME' },
@@ -66,10 +51,14 @@ describe('dropping rows', () => {
     });
     afterEach(() => Reflect.deleteProperty(globalThis, '__tvShell'));
 
-    it('keeps German, English and unmarked rows', () => {
+    it('drops foreign groups with their titles and nothing else', () => {
         const left = dropForeignCategories(categories);
         expect(left.map((row) => row.category_id)).toEqual(['1', '3']);
-        expect(dropForeignTitles(rows, left)).toEqual([rows[0], rows[2]]);
+        expect(dropForeignTitles(rows, left)).toEqual([
+            rows[0],
+            rows[2],
+            rows[3],
+        ]);
     });
 
     it('shows everything when switched off, outside the shell or when nothing were left', () => {

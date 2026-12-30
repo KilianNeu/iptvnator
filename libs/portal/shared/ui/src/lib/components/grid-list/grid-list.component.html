@@ -75,7 +75,8 @@
                     @if (!artworkMissing) {
                         <img
                             class="stream-icon"
-                            [src]="poster"
+                            [src]="posterSource(poster)"
+                            decoding="async"
                             (error)="onImageError($event, poster)"
                             loading="lazy"
                             [alt]="coverAlt"

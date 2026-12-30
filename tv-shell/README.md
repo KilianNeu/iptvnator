@@ -73,8 +73,8 @@ This fork's home server also answers under `/ratings` (Home Assistant app, branc
 `ha-addon`): it stores MDBList ratings for every device, rates the reported
 titles in the background and keeps the list behind the dashboard's **For you**
 row. Without it a device asks MDBList itself. The catalog's rating filter and
-sort use MDBList's average, else the provider's rating. Movies and series marked
-with a language other than German or English are left out; **Settings → Metadata**
+sort use MDBList's average, else the provider's rating. Movie and series
+groups marked with a language other than German or English are left out; **Settings → Metadata**
 switches that off. Trailers open in the device's YouTube app when it is installed.
 `tests/tv-discover.mjs` covers this against a running home server.
 
@@ -193,6 +193,13 @@ from the configured `--www` directory, with symbolic links confined to that dire
   item's context menu, play/pause/rewind/fast-forward drive the video. Virtual
   lists of thousands of channels work: the next row, already rendered past the
   fold, is the next stop, and a held arrow moves once per drawn frame.
+  The shell has four regions: side rail, list panel, header and page. A step stays
+  in its region while that has anything further in the direction, and leaves it only
+  sideways between rail, panel and page, or up into the header. Rail and panel are
+  entered at their current entry. OK on a rail icon or on a movie or series category
+  moves the ring on to the page or the first card once it is drawn, and a detail page
+  opens on Play. `tests/tv-navigation.mjs` walks these ways, `tests/tv-audit.mjs`
+  lists what a remote cannot reach on any page.
   Material checkboxes and radios keep native input focus, with the focus ring
   painted on their visible component even when the input itself is transparent.
   Up/Down can leave a native radio group; Left/Right retain native radio selection.
