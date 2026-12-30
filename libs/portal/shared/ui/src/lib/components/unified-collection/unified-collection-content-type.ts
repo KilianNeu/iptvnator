@@ -116,7 +116,7 @@ export function createCollectionContentTypeState(
             const types = availableTypes();
             if (favoriteFolders?.enabled()) {
                 if (!types.length) {
-                    selected.set('live');
+                    if (!filmsFirst()) selected.set('live');
                     return;
                 }
                 if (

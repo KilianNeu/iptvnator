@@ -12,15 +12,15 @@ public class TrailerReturnTest {
         assertEquals(Step.WAIT, watch.next(20_000, false));
         assertEquals(Step.WAIT, watch.next(21_000, true));
         assertEquals(Step.WAIT, watch.next(22_000, false));
-        assertEquals(Step.RETURN, watch.next(24_000, false));
+        assertEquals(Step.RETURN, watch.next(23_000, false));
     }
 
     @Test public void aShortGapIsNotTheEnd() {
         Watch watch = new Watch(0);
         watch.next(1_000, true);
-        assertEquals(Step.WAIT, watch.next(3_500, false));
-        assertEquals(Step.WAIT, watch.next(3_900, true));
-        assertEquals(Step.WAIT, watch.next(6_500, false));
+        assertEquals(Step.WAIT, watch.next(2_500, false));
+        assertEquals(Step.WAIT, watch.next(2_900, true));
+        assertEquals(Step.WAIT, watch.next(4_500, false));
     }
 
     @Test public void givesUpOnSomeoneWhoKeepsWatching() {

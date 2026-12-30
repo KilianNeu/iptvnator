@@ -58,8 +58,8 @@ import {
 } from './unified-collection-clear-action';
 import { createCollectionContentTypeState } from './unified-collection-content-type';
 import {
-    buildCollectionDetailNavigation,
-    buildCollectionPortalNavigation,
+    buildTvDetailNavigation,
+    leaveForDetail,
 } from './unified-collection-detail-navigation';
 import { createCollectionDetailState } from './unified-collection-detail-state';
 import { createFavoritesSortState } from './unified-collection-favorites-sort';
@@ -379,15 +379,15 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         if (this.showWatchedTab() || this.alternateContent())
             this.rememberScroll();
 
-        if (this.detailState.canOpen(item)) {
+        const own = buildTvDetailNavigation(item);
+        if (!own && this.detailState.canOpen(item)) {
             pushOpenCollectionDetailState(item);
             this.detailState.open(item);
             return;
         }
 
         const navigation =
-            buildCollectionDetailNavigation(this.mode(), item) ??
-            buildCollectionPortalNavigation(item, this.router.url);
+            own ?? leaveForDetail(this.mode(), item, this.router.url);
         if (!navigation) return;
 
         void this.router.navigate(navigation.link, {

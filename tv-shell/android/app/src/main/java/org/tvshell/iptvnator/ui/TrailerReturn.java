@@ -20,19 +20,24 @@ import org.tvshell.iptvnator.ShellApp;
 final class TrailerReturn {
     static final long POLL_MS = 500;
     /** Long enough for the gap between an advertisement and the trailer. */
-    static final long SILENCE_MS = 3_000;
+    static final long SILENCE_MS = 2_000;
+    static final long RETRY_MS = 1_200;
+    static final int MAX_ATTEMPTS = 4;
     /** Someone who keeps watching something else has moved on. */
     static final long GIVE_UP_MS = 15 * 60_000;
 
     private final Activity activity;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable poll = this::check;
+    private final Runnable comeBack = this::comeBack;
     private Watch watch;
+    private int attempts;
 
     TrailerReturn(Activity activity) { this.activity = activity; }
 
     void start() {
         cancel();
+        attempts = 0;
         watch = new Watch(SystemClock.elapsedRealtime());
         handler.postDelayed(poll, POLL_MS);
     }
@@ -40,6 +45,7 @@ final class TrailerReturn {
     void cancel() {
         watch = null;
         handler.removeCallbacks(poll);
+        handler.removeCallbacks(comeBack);
     }
 
     private void check() {
@@ -63,14 +69,25 @@ final class TrailerReturn {
             && !activity.getPackageName().equals(tasks.get(0).baseActivity.getPackageName());
     }
 
+    /** Some systems leave the other app in front at first; {@link #cancel} ends this once the app is back. */
     private void comeBack() {
         if (activity.isFinishing() || activity.isDestroyed()) return;
+        attempts++;
         try {
-            activity.startActivity(new Intent(activity, activity.getClass())
-                .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+            if (attempts % 2 == 1) {
+                // Not from the activity: Android moves the task of a start to the front only
+                // when its source is in front already, or when it has none.
+                activity.getApplicationContext().startActivity(new Intent(activity, activity.getClass())
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+            } else {
+                ActivityManager manager = (ActivityManager) activity.getSystemService(Context.ACTIVITY_SERVICE);
+                if (manager != null) manager.moveTaskToFront(activity.getTaskId(), 0);
+            }
+            Log.i(ShellApp.TAG, "back from the trailer, attempt " + attempts);
         } catch (RuntimeException refused) {
             Log.w(ShellApp.TAG, "could not come back after the trailer", refused);
         }
+        if (attempts < MAX_ATTEMPTS) handler.postDelayed(comeBack, RETRY_MS);
     }
 
     /** The decision without Android, for the unit test. */

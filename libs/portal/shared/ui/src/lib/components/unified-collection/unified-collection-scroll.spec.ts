@@ -38,7 +38,7 @@ it('restores the watched rail and history grid offsets after the list remounts',
     fixture.detectChanges();
 
     // MutationObserver runs outside Angular's stability tracking.
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(scroller('grid').scrollTop).toBe(275);
     expect(scroller('rail').scrollLeft).toBe(140);
 });

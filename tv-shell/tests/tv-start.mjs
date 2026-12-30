@@ -205,6 +205,11 @@ check(
 watching = 'default';
 
 // ---- favorites and recents
+await open('/workspace/global-favorites');
+check(
+    /Movies/.test(await text('.mat-button-toggle-checked')),
+    'without any favorite the films are shown, not live TV'
+);
 const heart = page
     .locator('button[data-testid*=favorite], [data-testid*=favorite] button')
     .first();
@@ -245,6 +250,12 @@ for (const [path, films] of [
     check(
         (await page.locator('[data-testid=vod-primary-action]').count()) === 1,
         `${name}: OK opens the film`
+    );
+    await page.evaluate(() => window.__tvShell.back());
+    await pause(1500);
+    check(
+        page.url().includes(name) && (await cards.count()) === films,
+        `${name}: Back returns to the list`
     );
     if (!/favorites/.test(name)) continue;
     await open(path);

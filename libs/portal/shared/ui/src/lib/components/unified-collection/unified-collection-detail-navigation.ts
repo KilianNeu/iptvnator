@@ -1,6 +1,7 @@
 import { ownPersonalNavigationState } from '@iptvnator/services/profiles';
 import {
     buildGlobalCollectionDetailNavigationTarget,
+    getUnifiedCollectionDetailNavigation,
     getUnifiedCollectionNavigation,
     SeriesResumeTarget,
     STALKER_RETURN_TO_STATE_KEY,
@@ -35,6 +36,20 @@ export function canRenderCollectionDetailOnRoute(
     }
 
     return !portalType || portalType === item.sourceType;
+}
+
+/**
+ * On the TV a film or series of an Xtream account opens on its own page, the
+ * one the catalog leads to: it brings its catalog along, waits for the kids
+ * lock and has the remote's focus. The detail drawn over the list has none of
+ * that right after a start. Null where the list's own detail is used.
+ */
+export function buildTvDetailNavigation(
+    item: UnifiedCollectionItem
+): WorkspaceNavigationTarget | null {
+    return '__tvShell' in globalThis && item.sourceType === 'xtream'
+        ? getUnifiedCollectionDetailNavigation(item)
+        : null;
 }
 
 /**
@@ -90,4 +105,16 @@ export function buildCollectionPortalNavigation(
             [STALKER_RETURN_TO_STATE_KEY]: routerUrl,
         },
     };
+}
+
+/** Where an item opens that this page cannot show itself. */
+export function leaveForDetail(
+    mode: 'favorites' | 'recent',
+    item: UnifiedCollectionItem,
+    routerUrl: string
+): WorkspaceNavigationTarget | null {
+    return (
+        buildCollectionDetailNavigation(mode, item) ??
+        buildCollectionPortalNavigation(item, routerUrl)
+    );
 }

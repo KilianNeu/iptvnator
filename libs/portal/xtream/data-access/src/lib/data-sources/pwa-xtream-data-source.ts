@@ -528,7 +528,11 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 categoryType
             );
             this.categoryCache.set(cacheKey, categories);
-            this.parentalLock.kids?.note(playlistId, type, categories);
+            this.parentalLock.kids?.note(
+                playlistId,
+                type,
+                withSpokenGroups(categories)
+            );
         }
         const kids = this.parentalLock.kidsOnly?.() && this.parentalLock.kids;
         const locked = new Set(
