@@ -9,6 +9,7 @@ import {
     parseSourceConnection,
     pairedBrowserTokenKey,
     readBrowserSourceToken,
+    sourceTokenStorage,
     tokenKey,
     markSourceConnectionReadFailed,
 } from './source-connection';
@@ -53,7 +54,7 @@ export function removeBrowserSourceToken(
     const pairedKey = pairedBrowserTokenKey(connection);
     if (pairedKey) localStorage.removeItem(pairedKey);
     try {
-        sessionStorage.removeItem(tokenKey(connection));
+        sourceTokenStorage().removeItem(tokenKey(connection));
     } catch {
         /* Address changes can still succeed when tab storage is denied. */
     }
@@ -84,7 +85,7 @@ export function saveBrowserSourceConnection(
             return;
     }
     const previous = readDisconnectedSelection();
-    sessionStorage.setItem(tokenKey(connection), token);
+    sourceTokenStorage().setItem(tokenKey(connection), token);
     localStorage.setItem(CONNECTION_KEY, JSON.stringify(connection));
     localStorage.removeItem(DISABLED_KEY);
     if (previous && tokenKey(previous) !== tokenKey(connection))

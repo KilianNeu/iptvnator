@@ -27,6 +27,7 @@ import {
     sourceConnection,
     sourceConnectionReadFailed,
     sourceProfileName,
+    sourceTokenStorage,
     tokenKey,
 } from './source-connection';
 import { SyncedPlaylistStore } from './synced-playlist-store';
@@ -202,7 +203,7 @@ export class SourceSyncService {
                                     ...this.connection!,
                                     instanceId: probe.body.instanceId!,
                                 },
-                                sessionStorage.getItem(
+                                sourceTokenStorage().getItem(
                                     tokenKey(this.connection!)
                                 ) ?? '',
                                 this.connection!

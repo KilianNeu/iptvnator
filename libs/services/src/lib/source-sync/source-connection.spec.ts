@@ -17,6 +17,7 @@ import {
     pairedBrowserTokenKey,
     sourceConnection,
     sourceProfileName,
+    readBrowserSourceToken,
     tokenKey,
     sourceConnectionReadFailed,
     invalidateSourceVerification,
@@ -344,6 +345,27 @@ describe('source server selection and authorization', () => {
         expect(probe).not.toHaveBeenCalled();
         expect(readSavedBrowserSourceConnection()).toBeNull();
         expect(sessionStorage.getItem(tokenKey(connection))).toBeNull();
+    });
+
+    it('keeps the token across restarts of the TV shell until it is forgotten', async () => {
+        Reflect.set(window, '__tvShell', {});
+        try {
+            const connection = {
+                apiUrl: 'http://nas.test/api',
+                instanceId: 'nas',
+            };
+            saveBrowserSourceConnection(connection, 'synthetic-token');
+            sessionStorage.clear();
+            await prepareSourceConnection('/api');
+            expect(sourceProfileName()).toBe('iptvnator-server:nas');
+            expect(readBrowserSourceToken(connection)).toBe('synthetic-token');
+
+            disconnectBrowserSourceConnection();
+            forgetSavedBrowserSourceConnection();
+            expect(localStorage.getItem(tokenKey(connection))).toBeNull();
+        } finally {
+            Reflect.deleteProperty(window, '__tvShell');
+        }
     });
 
     it.each([

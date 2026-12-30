@@ -30,6 +30,14 @@ export const sourceProfileName = () =>
 export const tokenKey = ({ apiUrl, instanceId }: SourceServerConnection) =>
     `iptvnator:server-token:${JSON.stringify([apiUrl, instanceId])}`;
 
+/**
+ * Browsers keep the access token for the tab only. The TV shell is a single
+ * private WebView whose session ends with the app, so a tab-scoped token would
+ * have to be typed with the remote on every start.
+ */
+export const sourceTokenStorage = (): Storage =>
+    '__tvShell' in window ? localStorage : sessionStorage;
+
 export function pairedBrowserTokenKey(
     connection: SourceServerConnection
 ): string | null {
@@ -45,7 +53,7 @@ export function readBrowserSourceToken(
     const pairedKey = pairedBrowserTokenKey(connection);
     return (
         (pairedKey && localStorage.getItem(pairedKey)) ||
-        sessionStorage.getItem(tokenKey(connection))
+        sourceTokenStorage().getItem(tokenKey(connection))
     );
 }
 
@@ -78,12 +86,19 @@ export { assertSourceInstance };
 function prefersBrowserSourceSelection(): boolean {
     try {
         const active = localStorage.getItem(CONNECTION_KEY);
-        if (active) return parseSourceConnection(active).apiUrl !== `${location.origin}/api`;
+        if (active)
+            return (
+                parseSourceConnection(active).apiUrl !==
+                `${location.origin}/api`
+            );
         const disabled = localStorage.getItem(DISABLED_KEY);
         if (!disabled) return false;
         try {
             // Older shells disconnected the paired API as a browser source. A fresh native pairing can reopen it.
-            return parseSourceConnection(disabled).apiUrl !== `${location.origin}/api`;
+            return (
+                parseSourceConnection(disabled).apiUrl !==
+                `${location.origin}/api`
+            );
         } catch {
             return true; // Legacy or forgotten source selection disables discovery.
         }
@@ -137,7 +152,7 @@ export async function prepareSourceConnection(
                 localStorage.getItem(DISABLED_KEY) === disabled
             ) {
                 const { connection, token } = paired;
-                sessionStorage.setItem(tokenKey(connection), token);
+                sourceTokenStorage().setItem(tokenKey(connection), token);
                 localStorage.setItem(
                     CONNECTION_KEY,
                     JSON.stringify(connection)

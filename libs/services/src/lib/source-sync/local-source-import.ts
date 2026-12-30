@@ -1,6 +1,12 @@
 import { sourceFromPlaylist } from '@iptvnator/shared/interfaces/source-definition';
+import { adoptLocalUserData } from './local-user-data-import';
 import { requestSourceServer } from './source-api';
-import { createRandomId, type Playlist } from '@iptvnator/shared/interfaces';
+import {
+    createRandomId,
+    sourceIdentity,
+    type Playlist,
+    type SourceInventory,
+} from '@iptvnator/shared/interfaces';
 
 export async function readLocalSourcesForImport(): Promise<Playlist[]> {
     if (window.electron?.sourceSyncLocalSources)
@@ -51,8 +57,23 @@ function readStandaloneStore<T>(
     });
 }
 
+/**
+ * Adds local sources to the connected library. In a browser, an account the
+ * library already has is reused, so a second device does not duplicate it, and
+ * the local favorites and history follow their source.
+ */
 export async function importLocalSources(playlists: Playlist[]): Promise<void> {
+    const existing = window.electron
+        ? new Map<string, string>()
+        : await sharedAccounts();
+    const sourceIds = new Map<string, string>();
     for (const playlist of playlists) {
+        const identity = accountIdentity(playlist);
+        const shared = identity && existing.get(identity);
+        if (shared) {
+            sourceIds.set(playlist._id, shared);
+            continue;
+        }
         const source = {
             ...sourceFromPlaylist(playlist),
             id: createRandomId(),
@@ -64,5 +85,28 @@ export async function importLocalSources(playlists: Playlist[]): Promise<void> {
         });
         if (response.status >= 400)
             throw new Error('SOURCE_SYNC.IMPORT_FAILED');
+        sourceIds.set(playlist._id, source.id);
+        if (identity) existing.set(identity, source.id);
     }
+    adoptLocalUserData(sourceIds);
+}
+
+async function sharedAccounts(): Promise<Map<string, string>> {
+    const response = await requestSourceServer({ operation: 'list' });
+    if (response.status >= 400) throw new Error('SOURCE_SYNC.IMPORT_FAILED');
+    const accounts = new Map<string, string>();
+    for (const { source } of (response.body as SourceInventory).entries) {
+        const identity = accountIdentity(source);
+        if (identity) accounts.set(identity, source.id);
+    }
+    return accounts;
+}
+
+/** Only Xtream accounts: their content ids belong to the account, not the import. */
+function accountIdentity(
+    source: Pick<Playlist, 'serverUrl' | 'username'>
+): string | null {
+    return source.serverUrl && source.username
+        ? sourceIdentity(source as Playlist)
+        : null;
 }

@@ -57,6 +57,16 @@ are blocked; choose another server explicitly in Settings. Other user-selected
 HTTP(S) links open in the system browser. External playback accepts HTTP(S)
 provider URLs; hosted-server URLs stay inside the app.
 
+### Favorites and history on several TVs
+
+In the TV layout, **Settings → Connectivity** connects the local library to a
+server for synchronization only. Catalogs, playback and MDBList ratings keep
+using the embedded backend, so the server must allow the shell's origin:
+`CLIENT_URL=http://127.0.0.1:43330`. The access token is kept across restarts.
+**Import local sources** reuses an Xtream account the server already has and
+carries that account's local favorites, history and positions over. They are
+uploaded from each collection's own **Preview local … import**.
+
 ### Register with a QR code
 
 In Android, choose **Settings → Connectivity** and tap **Scan QR code** under

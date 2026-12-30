@@ -78,11 +78,13 @@ describe('local sources in the library switcher', () => {
 
     it('imports only on request, assigns new IDs and reports a rejected create', async () => {
         const send = jest.mocked(requestSourceServer);
-        send.mockResolvedValueOnce({ status: 201 }).mockResolvedValueOnce({
-            status: 403,
-        });
+        const empty = { status: 200, body: { entries: [] } };
+        send.mockResolvedValueOnce(empty)
+            .mockResolvedValueOnce({ status: 201 })
+            .mockResolvedValueOnce(empty)
+            .mockResolvedValueOnce({ status: 403 });
         await expect(importLocalSources([local])).resolves.toBeUndefined();
-        const request = send.mock.calls[0][0];
+        const request = send.mock.calls[1][0];
         expect(request.operation).toBe('create');
         expect(request.id).not.toBe(local._id);
         expect(request.source).toMatchObject({

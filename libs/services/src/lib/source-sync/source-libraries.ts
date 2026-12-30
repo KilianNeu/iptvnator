@@ -14,6 +14,7 @@ import {
     pairedBrowserTokenKey,
     parseSourceConnection,
     readBrowserSourceToken,
+    sourceTokenStorage,
     tokenKey,
 } from './source-connection';
 import {
@@ -239,9 +240,9 @@ function saveLibraryRecord(
     const { apiUrl, instanceId } = updated;
     const connection = { apiUrl, instanceId };
     const key = tokenKey(connection);
-    const original = sessionStorage.getItem(key);
+    const original = sourceTokenStorage().getItem(key);
     const list = localStorage.getItem(LIBRARIES_KEY);
-    sessionStorage.setItem(key, paired === token ? '' : token);
+    sourceTokenStorage().setItem(key, paired === token ? '' : token);
     try {
         localStorage.setItem(
             LIBRARIES_KEY,
@@ -254,8 +255,8 @@ function saveLibraryRecord(
             localStorage.setItem(DISABLED_KEY, JSON.stringify(connection));
         }
     } catch (error) {
-        if (original === null) sessionStorage.removeItem(key);
-        else sessionStorage.setItem(key, original);
+        if (original === null) sourceTokenStorage().removeItem(key);
+        else sourceTokenStorage().setItem(key, original);
         if (list === null) localStorage.removeItem(LIBRARIES_KEY);
         else localStorage.setItem(LIBRARIES_KEY, list);
         throw error;
