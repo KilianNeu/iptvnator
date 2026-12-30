@@ -1,7 +1,7 @@
 FROM 4gray/iptvnator:sha-55d23f19a097
 
 COPY run.sh /usr/local/bin/ha-run
-COPY ratings.mjs /opt/ratings/ratings.mjs
+COPY ratings.mjs trailers.mjs /opt/ratings/
 COPY ratings-location.conf /tmp/ratings-location.conf
 
 # The rating cache is served beside the original API, on the same port. The

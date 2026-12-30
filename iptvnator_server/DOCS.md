@@ -7,6 +7,12 @@
 Port 4333 ist nur für das Heimnetz gedacht. Nicht nach außen freigeben: Der
 Server speichert die Zugangsdaten der Playlist.
 
+## Trailer
+
+Der Server sucht zu jedem geöffneten Titel einen Trailer: zuerst deutsche bei TMDB
+(mit `tmdb_key`) und KinoCheck, sonst den des Anbieters oder einen englischen.
+Videos, die YouTube gelöscht hat, lässt er weg.
+
 ## Bewertungen
 
 Der Server merkt sich MDBList-Bewertungen für alle Geräte. Den Schlüssel

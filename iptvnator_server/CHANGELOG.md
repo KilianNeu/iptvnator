@@ -1,3 +1,7 @@
+## 1.5.0
+
+- Trailer zu Filmen und Serien, deutsche zuerst (TMDB und KinoCheck), ohne gelöschte Videos
+
 ## 1.4.1
 
 - Titel deutscher Gruppen werden zuerst bewertet und auf FSK geprüft

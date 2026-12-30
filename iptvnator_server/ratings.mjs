@@ -6,6 +6,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
+import { trailers } from './trailers.mjs';
 
 const env = process.env;
 const Database = createRequire(
@@ -535,6 +536,8 @@ async function readBody(request) {
     }
 }
 
+const trailer = trailers({ db, tmdbHost: TMDB_HOST, tmdbKey: TMDB_KEY, env });
+
 createServer(async (request, response) => {
     const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Origin' };
     if (ORIGIN && request.headers.origin === ORIGIN) {
@@ -563,6 +566,7 @@ createServer(async (request, response) => {
             return send(200, { maxFsk: KIDS_MAX_FSK, movie: kidsTitles('movie'), show: kidsTitles('show') });
         }
         if (route === 'GET /ratings/verdicts') return send(200, listVerdicts(url.searchParams.get('scope')));
+        if (route === 'GET /ratings/trailer') return send(200, await trailer(url.searchParams));
         if (route === 'GET /ratings/status') return send(200, status());
         if (request.method !== 'POST') return send(404, { status: 'error' });
         const body = await readBody(request);
