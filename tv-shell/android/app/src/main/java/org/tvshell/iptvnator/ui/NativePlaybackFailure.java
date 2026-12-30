@@ -63,7 +63,16 @@ final class NativePlaybackFailure {
     /** A lost or stalled connection, or a server in trouble. A refusal stays a refusal. */
     static boolean worthRetrying(PlaybackException error) {
         int status = httpStatus(error);
-        return error.errorCode / 1000 == 2 && (status == 0 || status >= 500 || status == 429);
+        return error.errorCode / 1000 == 2 && (status == 0 || status >= 500 || providerBusy(error));
+    }
+
+    /**
+     * IPTV panels answer with numbers of their own (456 to 461) when they turn a stream down,
+     * often because the account's previous connection still counts. That passes in seconds.
+     */
+    static boolean providerBusy(PlaybackException error) {
+        int status = httpStatus(error);
+        return status == 429 || (status >= 452 && status < 500);
     }
 
     private static int httpStatus(Throwable error) {

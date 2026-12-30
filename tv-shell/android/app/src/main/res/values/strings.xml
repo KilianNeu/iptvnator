@@ -145,6 +145,8 @@
     <string name="native_playback_pause">Play or pause</string>
     <string name="native_playback_rewind">Back 15 seconds</string>
     <string name="native_playback_forward">Forward 30 seconds</string>
+    <string name="native_playback_busy">The provider is busy, trying again …</string>
+    <string name="native_playback_refused">The provider turned the request down. Another connection of your account may still be open: wait a moment and try again.</string>
     <string name="native_playback_quality">Quality</string>
     <string name="native_playback_picture">Picture</string>
     <string name="native_playback_original">Original</string>

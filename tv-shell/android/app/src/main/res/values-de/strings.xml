@@ -17,6 +17,8 @@
     <string name="native_playback_pause">Wiedergabe oder Pause</string>
     <string name="native_playback_rewind">15 Sekunden zurück</string>
     <string name="native_playback_forward">30 Sekunden vor</string>
+    <string name="native_playback_busy">Der Anbieter ist gerade belegt, neuer Versuch …</string>
+    <string name="native_playback_refused">Der Anbieter hat den Abruf abgelehnt. Vielleicht zählt noch eine andere Verbindung deines Kontos: kurz warten und noch einmal versuchen.</string>
     <string name="native_playback_quality">Qualität</string>
     <string name="native_playback_picture">Bild</string>
     <string name="native_playback_original">Original</string>

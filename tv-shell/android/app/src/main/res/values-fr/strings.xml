@@ -145,6 +145,8 @@
     <string name="native_playback_pause">Lecture ou pause</string>
     <string name="native_playback_rewind">Reculer de 15 secondes</string>
     <string name="native_playback_forward">Avancer de 30 secondes</string>
+    <string name="native_playback_busy">Le fournisseur est occupé, nouvel essai…</string>
+    <string name="native_playback_refused">Le fournisseur a refusé la demande. Une autre connexion de votre compte est peut-être encore ouverte : patientez un instant puis réessayez.</string>
     <string name="native_playback_quality">Qualité</string>
     <string name="native_playback_picture">Image</string>
     <string name="native_playback_original">Originale</string>

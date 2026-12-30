@@ -77,10 +77,11 @@ final class TvShellBridge {
                 break;
             case "openYoutube":
                 // On a phone Back leaves YouTube for this app by itself, and a pause is no goodbye.
-                if (YoutubeApp.open(activity, stringAt(args, 1)) && Prefs.isTvDevice(activity)) {
+                if (!YoutubeApp.open(activity, stringAt(args, 1))) {
+                    activity.toast(activity.getString(R.string.youtube_unavailable));
+                } else if (Prefs.isTvDevice(activity)) {
                     activity.trailerReturn.start();
                 }
-                else activity.toast(activity.getString(R.string.youtube_unavailable));
                 break;
             case "setKeepScreenOn":
                 if (args.size() > 1 && args.get(1) instanceof Boolean) {

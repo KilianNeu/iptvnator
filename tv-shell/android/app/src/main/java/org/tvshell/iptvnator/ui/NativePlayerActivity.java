@@ -10,6 +10,7 @@ import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.Toast;
 import android.widget.ImageButton;
 
 import androidx.annotation.OptIn;
@@ -277,16 +278,23 @@ public final class NativePlayerActivity extends Activity {
                     finish();
                     return;
                 }
-                if (entry == null && connectionRetries < 2 && NativePlaybackFailure.worthRetrying(error)) {
+                if (entry == null && connectionRetries < 3 && NativePlaybackFailure.worthRetrying(error)) {
                     connectionRetries++;
+                    boolean busy = NativePlaybackFailure.providerBusy(error);
+                    if (busy && connectionRetries == 1) {
+                        Toast.makeText(NativePlayerActivity.this, R.string.native_playback_busy, Toast.LENGTH_LONG).show();
+                    }
                     lastConnectionRetry = SystemClock.elapsedRealtime();
                     checkpointHandler.postDelayed(() -> {
                         // Preparing again goes on where the connection was lost.
                         if (player != null && !handedOver && !isFinishing()) player.prepare();
-                    }, 1500L * connectionRetries);
+                    }, (busy ? 4000L : 1500L) * connectionRetries);
                     return;
                 }
                 failureDetail = NativePlaybackFailure.describe(error, player.getCurrentTracks());
+                if (NativePlaybackFailure.providerBusy(error)) {
+                    failureDetail = getString(R.string.native_playback_refused) + "\n" + failureDetail;
+                }
                 handOver();
             }
         });
