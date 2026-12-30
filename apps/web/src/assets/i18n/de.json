@@ -1918,7 +1918,7 @@
             },
             "PORTAL_UNAVAILABLE": {
                 "TITLE": "Quelle nicht erreichbar",
-                "DESCRIPTION": "Die Quelle konnte nicht erreicht werden. Überprüfen Sie die Server-URL oder versuchen Sie es erneut, wenn die Quelle wieder verfügbar ist."
+                "DESCRIPTION": "Der Anbieter antwortet nicht oder lehnt die Anfrage gerade ab. Das kann auch passieren, wenn eine andere App oder ein anderes Gerät dasselbe Konto nutzt. Es wird automatisch erneut versucht."
             },
             "MOVIE_LIST_TOO_LARGE": {
                 "TITLE": "Filmliste zu groß für dieses Gerät",

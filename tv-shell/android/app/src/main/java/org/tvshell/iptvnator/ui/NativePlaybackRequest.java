@@ -35,10 +35,19 @@ import okhttp3.Request;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 
+import org.tvshell.iptvnator.backend.HttpFetcher;
+
 final class NativePlaybackRequest {
     private static final List<String> PROVIDER_HEADERS = Arrays.asList(
         "accept", "authorization", "cookie", "origin", "referer", "sn", "user-agent", "x-user-agent");
     private static final OkHttpClient HTTP = new OkHttpClient.Builder()
+        .addInterceptor(chain -> {
+            // The catalogue calls use this name too. A panel that sees two clients on one
+            // account may count two devices and turn the stream down.
+            Request request = chain.request();
+            return chain.proceed(request.header("User-Agent") != null ? request
+                : request.newBuilder().header("User-Agent", HttpFetcher.DEFAULT_USER_AGENT).build());
+        })
         .addInterceptor(chain -> {
             Response response = chain.proceed(chain.request());
             if (response.isSuccessful() || response.body() == null) return response;
