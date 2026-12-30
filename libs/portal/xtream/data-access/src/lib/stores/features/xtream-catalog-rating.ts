@@ -6,6 +6,7 @@ import {
 import {
     GERMAN_GROUP_ID,
     isGermanCategory,
+    KIDS_GROUP_ID,
     MdblistRatingsService,
 } from '@iptvnator/shared/tmdb-runtime';
 import type { ContentType } from '../../xtream-state';
@@ -62,10 +63,17 @@ export function injectCatalogFacts(
             names().get(Number(item.category_id)) ||
             null,
         isIn: (item, categoryId) =>
-            categoryId === GERMAN_GROUP_ID
+            // The catalog of a kids profile holds nothing else.
+            categoryId === KIDS_GROUP_ID ||
+            (categoryId === GERMAN_GROUP_ID
                 ? german().has(Number(item.category_id))
-                : Number(item.category_id) === categoryId,
+                : Number(item.category_id) === categoryId),
         withGermanCount: (counts, rows) => {
+            if (rows.some((row) => categoryIdOf(row) === KIDS_GROUP_ID)) {
+                let every = 0;
+                counts.forEach((count) => (every += count));
+                return counts.set(KIDS_GROUP_ID, every);
+            }
             if (!rows.some((row) => categoryIdOf(row) === GERMAN_GROUP_ID))
                 return counts;
             let total = 0;

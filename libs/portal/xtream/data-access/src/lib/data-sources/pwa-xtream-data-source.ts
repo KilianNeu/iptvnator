@@ -32,6 +32,7 @@ import {
     dropForeignTitles,
     MdblistRatingsService,
     withGermanGroup,
+    withKidsGroup,
 } from '@iptvnator/shared/tmdb-runtime';
 import { firstValueFrom } from 'rxjs';
 import {
@@ -57,6 +58,7 @@ import {
     normalizeCollectionIdentity,
 } from './pwa-collection-identity';
 import { clearPlaylistPlaybackPositions } from './pwa-playback-position-storage';
+import { loadKidsTitles } from './kids-catalog';
 import { PwaCollectionStorage } from './pwa-collection-storage';
 import { PwaCollectionCatalog } from './pwa-collection-catalog';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
@@ -347,6 +349,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     ): Promise<XtreamCategory[]> {
         options?.signal?.throwIfAborted();
         const cacheKey = `${playlistId}-${type}-categories`;
+        await this.loadKidsTitles();
 
         // Check in-memory cache first
         const cachedCategories = this.categoryCache.get(cacheKey);
@@ -378,7 +381,20 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         categories: XtreamCategory[]
     ): XtreamCategory[] {
         const rows = this.visibleCatalogRows(playlistId, type, categories);
-        return type === 'live' ? rows : withGermanGroup(rows);
+        if (type === 'live') return rows;
+        const kids = this.parentalLock.kidsOnly?.()
+            ? this.parentalLock.kids.titles()
+            : undefined;
+        return kids?.[dbCategoryType(type) as 'movies' | 'series'].allowed.size
+            ? withKidsGroup(rows, kids.maxFsk, categories[0])
+            : withGermanGroup(rows);
+    }
+
+    private async loadKidsTitles(): Promise<void> {
+        await loadKidsTitles(
+            this.parentalLock,
+            this.injector.get(MdblistRatingsService)
+        );
     }
 
     /** A kids profile goes by the names; the home server keeps them. */
@@ -472,13 +488,16 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             : undefined;
         const kids = this.parentalLock.kidsOnly?.() && this.parentalLock.kids;
         if (locked.size === 0 && !hidden?.size && !kids) return items;
+        const dbType = dbCategoryType(type);
         return items.filter((item) => {
             const id = canonicalCategoryId(item.category_id);
             return (
                 !locked.has(id) &&
                 !hidden?.has(id) &&
                 (!kids ||
-                    kids.allowsXtream(playlistId, dbCategoryType(type), id))
+                    (dbType === 'live' || 'category_name' in item
+                        ? kids.allowsXtream(playlistId, dbType, id)
+                        : kids.allowsTitle(playlistId, dbType, item)))
             );
         });
     }
@@ -576,6 +595,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     > {
         const cacheKey = `${playlistId}-${type}-content`;
         const categoryType: CategoryType = type === 'movie' ? 'vod' : type;
+        await this.loadKidsTitles();
         // A kids profile shows nothing before the group names are known.
         if (
             this.parentalLock.kidsOnly?.() &&

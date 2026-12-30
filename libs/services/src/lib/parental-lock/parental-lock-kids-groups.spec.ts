@@ -53,4 +53,29 @@ describe('kids groups', () => {
         expect(kids.allowsXtream('p', 'movies', '2')).toBe(true);
         expect(new ParentalLockKidsGroups().allowsName('Familie')).toBe(true);
     });
+
+    it('lets the rating decide and the group where there is none', () => {
+        const kids = new ParentalLockKidsGroups();
+        kids.note('p', 'movies', [
+            { category_id: 1, category_name: 'KINDER' },
+            { category_id: 2, category_name: 'ACTION' },
+            { category_id: 3, category_name: 'XXX' },
+        ]);
+        const sees = (category_id: number, tmdb?: number) =>
+            kids.allowsTitle('p', 'movies', { category_id, tmdb });
+        expect(sees(2, 12)).toBe(false);
+        const none = { allowed: new Set<number>(), blocked: new Set<number>() };
+        kids.titles.set({
+            maxFsk: 12,
+            movies: { allowed: new Set([12]), blocked: new Set([16]) },
+            series: none,
+        });
+        expect(sees(2, 12)).toBe(true);
+        expect(sees(2, 16)).toBe(false);
+        expect(sees(1, 16)).toBe(false);
+        expect(sees(1, 99)).toBe(true);
+        expect(sees(1)).toBe(true);
+        expect(sees(2, 99)).toBe(false);
+        expect(sees(3, 12)).toBe(false);
+    });
 });

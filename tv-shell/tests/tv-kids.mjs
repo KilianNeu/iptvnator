@@ -46,6 +46,9 @@ const vods = [
     film(102, '2', 'Igel Abenteuer'),
     film(103, '3', 'Nacht Serie'),
     film(104, '2', 'Nacht im Zoo'),
+    ...(process.env.FSK
+        ? [film(105, '1', 'Familienfilm'), film(106, '2', 'Kinderhorror')]
+        : []),
 ];
 const shows = [show(201, '1', 'Krimi Nacht'), show(202, '2', 'Biber Bande')];
 const lives = [channel(301, '1', 'Kino TV'), channel(302, '2', 'Kinder TV')];
@@ -272,6 +275,39 @@ check(
         !/\/101$/.test(page.url()),
     'another film cannot be opened by its address'
 );
+// ---- German ratings: the test's TMDB knows some titles
+if (process.env.FSK) {
+    await open(`${base}/vod`, 4500);
+    const rail = await text('.category-item');
+    check(/Alles bis FSK 12 3/.test(rail), `groups with ratings: ${rail}`);
+    await page.locator('.category-item', { hasText: 'FSK' }).click();
+    await pause(1500);
+    const inside = await page.evaluate(() => document.body.innerText);
+    check(
+        /Familienfilm/.test(inside) &&
+            /Igel/.test(inside) &&
+            !/Thriller|Nacht Serie|Kinderhorror/.test(inside),
+        'every group up to FSK 12, nothing above it'
+    );
+    await page.screenshot({ path: '/tmp/kids-fsk.png' });
+    await page.getByText('Familienfilm').first().click();
+    await pause(3000);
+    check(
+        (await page.locator('[data-testid=vod-primary-action]').count()) === 1,
+        `a film of another group opens: ${new URL(page.url()).pathname}`
+    );
+    await page.keyboard.press('Escape');
+    await pause(1500);
+    check(
+        !(await page.locator('[data-test-id=parental-lock-pin]').count()),
+        'and closes without a PIN'
+    );
+    await open(`${base}/vod/2/106`);
+    check(
+        !(await page.locator('[data-testid=vod-primary-action]').count()),
+        "a film above it stays shut, in a children's group too"
+    );
+}
 await open('/workspace/dashboard', 5000);
 const home = await page.evaluate(() => document.body.innerText);
 check(

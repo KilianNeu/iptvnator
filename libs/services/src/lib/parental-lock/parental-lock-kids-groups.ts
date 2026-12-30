@@ -6,6 +6,8 @@ const KIDS =
     /(^|[^\p{L}])(KINDER|KINDERFILME?|KINDERSERIEN?|KINDERKANÄLE|KINDERSENDER|KINDERFERNSEHEN|KINDERPROGRAMM|KINDERTV|KIDS?|CHILDREN|ZEICHENTRICK|ZEICHENTRICKFILME?|ZEICHENTRICKSERIEN?|CARTOONS?|JUNIOR|DISNEY JR|NICK JR|NICKELODEON|KIKA|TOGGO|MÄRCHEN|MÄRCHENFILME?)(?![\p{L}])/u;
 const NOT_KIDS =
     /XXX|ADULT|ERWACHSEN|EROTI|PORN|HORROR|18 ?\+|\+ ?18|(FSK|AB) ?-?(12|16|18)/;
+/** Never for children, whatever a title in there is rated. */
+const ADULT = /XXX|ADULT|ERWACHSEN|EROTI|PORN|18 ?\+|\+ ?18/;
 const STORAGE = 'iptvnator.kids.groups';
 
 export function isKidsGroup(name: string, extra: readonly string[]): boolean {
@@ -22,11 +24,31 @@ interface NamedCategory {
     readonly category_name?: string;
 }
 
+/** What the home server knows about the German ratings of titles. */
+export interface KidsTitles {
+    /** Titles rated above this are never shown. */
+    readonly maxFsk: number;
+    readonly movies: KidsTitleIds;
+    readonly series: KidsTitleIds;
+}
+
+interface KidsTitleIds {
+    readonly allowed: ReadonlySet<number>;
+    readonly blocked: ReadonlySet<number>;
+}
+
+interface CatalogTitle {
+    readonly category_id?: string | number;
+    readonly tmdb_id?: unknown;
+    readonly tmdb?: unknown;
+}
+
 /**
  * The groups a kids profile may see. The parental lock withholds what a parent
  * has locked; a kids profile of the TV shell works the other way round and
- * shows nothing but children's groups. A category whose name is not known is
- * withheld.
+ * shows nothing but children's groups and, where the German rating (FSK) is
+ * known, every title up to the age a parent has set. A category whose name is
+ * not known is withheld.
  */
 export class ParentalLockKidsGroups {
     private readonly names = signal<
@@ -48,7 +70,25 @@ export class ParentalLockKidsGroups {
             ])
         );
     });
+    private readonly adult = computed(
+        () =>
+            new Map(
+                Array.from(this.names(), ([key, rows]) => [
+                    key,
+                    new Set(
+                        rows
+                            .filter((row) =>
+                                ADULT.test(
+                                    (row.category_name ?? '').toUpperCase()
+                                )
+                            )
+                            .map((row) => canonicalId(row.category_id))
+                    ),
+                ])
+            )
+    );
     readonly revision = signal(0);
+    readonly titles = signal<KidsTitles | undefined>(undefined);
 
     /** Remembers the provider's names; the lock itself only knows ids. */
     note(
@@ -83,6 +123,24 @@ export class ParentalLockKidsGroups {
                 .get(`${playlistId}:${type}`)
                 ?.has(canonicalId(id)) === true
         );
+    }
+
+    /** The rating decides; without one, the group does. */
+    allowsTitle(
+        playlistId: string,
+        type: 'movies' | 'series',
+        title: CatalogTitle
+    ): boolean {
+        const known = this.titles()?.[type];
+        const id = Number(title.tmdb_id ?? title.tmdb);
+        if (known && id > 0) {
+            if (known.blocked.has(id)) return false;
+            if (known.allowed.has(id))
+                return !this.adult()
+                    .get(`${playlistId}:${type}`)
+                    ?.has(canonicalId(title.category_id));
+        }
+        return this.allowsXtream(playlistId, type, title.category_id ?? '');
     }
 
     allowsName(name: string): boolean {

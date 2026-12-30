@@ -27,3 +27,25 @@ export async function houseRequest(
         signal: AbortSignal.timeout(20_000),
     });
 }
+
+/** The numbers can need more than the 32 bits of JavaScript's operators. */
+export function genreNames(mask: number, names: readonly string[]): string {
+    return names
+        .filter((_, bit) => Math.floor(mask / 2 ** bit) % 2 === 1)
+        .join(', ');
+}
+
+/** `[xtream, tmdb, category, title, poster, added]`, the house server's row. */
+export function toReportedRow(row: object): unknown[] {
+    const title = row as Record<string, unknown>;
+    const poster =
+        title['poster_url'] ?? title['cover'] ?? title['stream_icon'] ?? '';
+    return [
+        Number(title['xtream_id'] ?? title['stream_id'] ?? title['series_id']),
+        Number(title['tmdb_id'] ?? title['tmdb']) || 0,
+        Number(title['category_id']) || 0,
+        String(title['name'] ?? title['title'] ?? ''),
+        String(poster),
+        Number(title['added'] ?? title['last_modified']) || 0,
+    ];
+}

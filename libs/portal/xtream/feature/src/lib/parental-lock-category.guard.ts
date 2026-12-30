@@ -96,8 +96,13 @@ export function parentalLockXtreamCategoryGuard(
         };
 
         const routeCategoryId = Number(route.paramMap.get('categoryId'));
+        // A kids profile sees single titles of other groups. A group's page
+        // lists nothing else, so the title decides alone.
+        const byTitle = section !== 'live' && parentalLock.kidsOnly?.();
         let locked =
-            Number.isFinite(routeCategoryId) && isLocked(routeCategoryId);
+            !byTitle &&
+            Number.isFinite(routeCategoryId) &&
+            isLocked(routeCategoryId);
 
         // Category-only routes carry no item: `Number(null)` would be 0 and
         // send every unlocked category through the (failing) item check.
@@ -142,7 +147,14 @@ export function parentalLockXtreamCategoryGuard(
             // An item the catalog cannot place fails closed: while the lock
             // is active an unknown title is not proof of an unlocked one.
             locked =
-                !Number.isFinite(itemCategoryId) || isLocked(itemCategoryId);
+                !Number.isFinite(itemCategoryId) ||
+                (byTitle
+                    ? !parentalLock.kids.allowsTitle(
+                          playlistId,
+                          section === 'vod' ? 'movies' : 'series',
+                          item ?? {}
+                      )
+                    : isLocked(itemCategoryId));
         }
 
         if (!locked || (await parentalLock.requestUnlock())) {

@@ -1,4 +1,4 @@
-import { GERMAN_GROUP_ID } from '@iptvnator/shared/tmdb-runtime';
+import { isGroupOfGroups } from '@iptvnator/shared/tmdb-runtime';
 import type { WorkspaceCategoryViewItem } from './components/workspace-context-category-view.component';
 
 /** Id of the "All categories" row; Stalker portals send the same one. */
@@ -40,7 +40,7 @@ export function withAllCategoryCount(
     if (listsEveryItem) {
         for (const [id, count] of counts) {
             // Its titles are counted in their own groups already.
-            if (id !== GERMAN_GROUP_ID) total += count;
+            if (!isGroupOfGroups(id)) total += count;
         }
     } else {
         for (const category of categories) {

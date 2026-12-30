@@ -50,6 +50,30 @@ const GERMAN =
  */
 export const GERMAN_GROUP_ID = 990_000_049;
 
+/** What a kids profile may see from any group, by the German rating. */
+export const KIDS_GROUP_ID = 990_000_050;
+
+/** Groups over other groups: their titles are counted there already. */
+export function isGroupOfGroups(id: number): boolean {
+    return id === GERMAN_GROUP_ID || id === KIDS_GROUP_ID;
+}
+
+export function withKidsGroup<T extends Category>(
+    rows: T[],
+    maxFsk: number,
+    template: T | undefined
+): T[] {
+    if (!template) return rows;
+    return [
+        {
+            ...template,
+            category_id: String(KIDS_GROUP_ID),
+            category_name: `★ Alles bis FSK ${maxFsk}`,
+        },
+        ...rows,
+    ];
+}
+
 export function isGermanCategory(name: string): boolean {
     const tag = tagOf(name);
     const upper = name.toUpperCase();

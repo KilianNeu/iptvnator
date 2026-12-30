@@ -1,5 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import { houseRequest } from './house-ratings';
+import { genreNames, houseRequest, toReportedRow } from './house-ratings';
 
 export type MdblistMediaType = 'movie' | 'show';
 
@@ -22,6 +22,13 @@ export interface HousePick {
     readonly xtreamId: number;
     readonly categoryId: number;
     readonly poster: string;
+}
+
+/** TMDB ids by the German rating, `maxFsk` being a parent's choice. */
+export interface KidsTitleAnswer {
+    readonly maxFsk: number;
+    readonly movie: { readonly allowed: number[]; readonly blocked: number[] };
+    readonly show: { readonly allowed: number[]; readonly blocked: number[] };
 }
 
 export interface TitleFacts {
@@ -58,6 +65,7 @@ const HOUSE_REFRESH_MS = 30 * 60 * 1000;
 const TITLES_STORAGE = 'iptvnator.mdblist.reported';
 const TITLES_EVERY_MS = 20 * 60 * 60 * 1000;
 const TITLES_CHUNK = 1000;
+const KIDS_TITLES_MS = 60 * 60 * 1000;
 const GROUP_TYPES = { vod: 'movie', series: 'show', live: 'live' } as const;
 const SOURCES: readonly ExternalRating['source'][] = [
     'imdb',
@@ -93,6 +101,8 @@ export class MdblistRatingsService {
     private readonly houseAsked = { movie: 0, show: 0 };
     private readonly houseReady = signal(false);
     private housePausedUntil = 0;
+    private kidsTitles?: Promise<KidsTitleAnswer | undefined>;
+    private kidsTitlesAt = 0;
     private kidsGroups?: Promise<string[] | undefined>;
 
     isAvailable(): boolean {
@@ -270,6 +280,21 @@ export class MdblistRatingsService {
         return this.kidsGroups;
     }
 
+    /** Which titles the German rating allows or forbids; fresh every session hour. */
+    async loadKidsTitles(): Promise<KidsTitleAnswer | undefined> {
+        if (!this.isAvailable()) return undefined;
+        if (Date.now() - this.kidsTitlesAt > KIDS_TITLES_MS) {
+            this.kidsTitlesAt = Date.now();
+            this.kidsTitles = this.askHouse('kids-titles').then((answer) => {
+                const titles = answer as KidsTitleAnswer | undefined;
+                if (Array.isArray(titles?.movie?.allowed)) return titles;
+                this.kidsTitlesAt = 0;
+                return undefined;
+            });
+        }
+        return this.kidsTitles;
+    }
+
     /** The house server learns what the category numbers of the titles mean. */
     async reportGroups(
         playlistId: string,
@@ -367,28 +392,6 @@ export class MdblistRatingsService {
             return { status: 'error' };
         }
     }
-}
-
-/** The numbers can need more than the 32 bits of JavaScript's operators. */
-function genreNames(mask: number, names: readonly string[]): string {
-    return names
-        .filter((_, bit) => Math.floor(mask / 2 ** bit) % 2 === 1)
-        .join(', ');
-}
-
-/** `[xtream, tmdb, category, title, poster, added]`, the house server's row. */
-function toReportedRow(row: object): unknown[] {
-    const title = row as Record<string, unknown>;
-    const poster =
-        title['poster_url'] ?? title['cover'] ?? title['stream_icon'] ?? '';
-    return [
-        Number(title['xtream_id'] ?? title['stream_id'] ?? title['series_id']),
-        Number(title['tmdb_id'] ?? title['tmdb']) || 0,
-        Number(title['category_id']) || 0,
-        String(title['name'] ?? title['title'] ?? ''),
-        String(poster),
-        Number(title['added'] ?? title['last_modified']) || 0,
-    ];
 }
 
 /** Known sources with a real score, in display order. */
