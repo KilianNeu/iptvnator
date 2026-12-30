@@ -284,7 +284,8 @@ the current app volume. If muted, the web player restores the previous audible
 level when you unmute after switching back. Back returns to the same page.
 Home ends native playback and keeps the position when you return to the app.
 If Media3 cannot read a stream, VLC's engine takes over on the same screen, on
-devices that run 32-bit apps (all Fire TV sticks). If that fails as well, the
+devices that run 32-bit apps (all Fire TV sticks) and, with the separate
+`iptvnator-android-phone` APK, on 64-bit phones and tablets. If that fails as well, the
 screen names the reason and offers an installed player such as VLC.
 
 When a series episode finishes, IPTVnator applies the series autoplay setting

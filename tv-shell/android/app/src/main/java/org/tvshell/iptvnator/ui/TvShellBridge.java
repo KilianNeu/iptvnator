@@ -2,6 +2,7 @@ package org.tvshell.iptvnator.ui;
 
 import android.util.Log;
 
+import org.tvshell.iptvnator.Prefs;
 import org.tvshell.iptvnator.R;
 import org.tvshell.iptvnator.ShellApp;
 import org.tvshell.iptvnator.backend.Json;
@@ -75,7 +76,10 @@ final class TvShellBridge {
                 else activity.offerExternal(url, title, command.equals("onPlaybackError"));
                 break;
             case "openYoutube":
-                if (YoutubeApp.open(activity, stringAt(args, 1))) activity.trailerReturn.start();
+                // On a phone Back leaves YouTube for this app by itself, and a pause is no goodbye.
+                if (YoutubeApp.open(activity, stringAt(args, 1)) && Prefs.isTvDevice(activity)) {
+                    activity.trailerReturn.start();
+                }
                 else activity.toast(activity.getString(R.string.youtube_unavailable));
                 break;
             case "setKeepScreenOn":

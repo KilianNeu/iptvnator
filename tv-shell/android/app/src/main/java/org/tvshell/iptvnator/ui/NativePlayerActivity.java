@@ -2,6 +2,7 @@ package org.tvshell.iptvnator.ui;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -42,6 +43,7 @@ import androidx.media3.session.SessionCommands;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
 
+import org.tvshell.iptvnator.Prefs;
 import org.tvshell.iptvnator.R;
 
 import java.util.UUID;
@@ -113,6 +115,8 @@ public final class NativePlayerActivity extends Activity {
             finish();
             return;
         }
+        // A phone turns sideways for the film, whichever way it is held.
+        if (!Prefs.isTvDevice(this)) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         setContentView(R.layout.activity_native_player);
         view = findViewById(R.id.native_player);
         if (savedState != null) view.setPictureMode(savedState.getInt("pictureMode"));

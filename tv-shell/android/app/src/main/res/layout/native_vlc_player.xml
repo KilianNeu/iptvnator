@@ -23,6 +23,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
         android:background="#CC000000"
+        android:clickable="true"
         android:orientation="vertical"
         android:paddingStart="48dp"
         android:paddingTop="16dp"
@@ -39,9 +40,10 @@
             android:textColor="@android:color/white"
             android:textSize="20sp" />
 
-        <ProgressBar
+        <!-- For a finger; the remote uses the buttons below. -->
+        <SeekBar
             android:id="@+id/vlc_progress"
-            style="@android:style/Widget.Material.ProgressBar.Horizontal"
+            android:focusable="false"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"

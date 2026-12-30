@@ -7,6 +7,8 @@
 // Selectors double a class where they have to outrank a component's own.
 
 $wide: 900px;
+// A phone held sideways is wide enough, but has no room for a menu bar.
+$tall: 500px;
 
 @mixin look($id) {
     html body[data-app-theme='#{$id}'] {
@@ -189,7 +191,7 @@ $wide: 900px;
     --app-rating-color: #ffab98;
 }
 
-@media (min-width: $wide) {
+@media (min-width: $wide) and (min-height: $tall) {
     @include look('kinosaal') {
         @include top-menu;
         @include roomy(999px, 14px);
@@ -252,7 +254,7 @@ $wide: 900px;
     --app-cta-hover-bg: #1c372f;
 }
 
-@media (min-width: $wide) {
+@media (min-width: $wide) and (min-height: $tall) {
     @include look('wohnzimmer') {
         @include one-menu;
         @include roomy(16px, 20px);
@@ -454,7 +456,7 @@ $wide: 900px;
     --app-cta-hover-bg: #a5f5d4;
 }
 
-@media (min-width: $wide) {
+@media (min-width: $wide) and (min-height: $tall) {
     @include look('nachtruhe') {
         @include top-menu;
         @include roomy(999px, 10px);

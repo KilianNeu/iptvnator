@@ -12,7 +12,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.ImageButton;
-import android.widget.ProgressBar;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import org.tvshell.iptvnator.R;
@@ -53,11 +53,12 @@ final class NativeVlcPlayer {
     private final View waiting;
     private final ImageButton pause;
     private final TextView time;
-    private final ProgressBar progress;
+    private final SeekBar progress;
     private LibVLC vlc;
     private MediaPlayer player;
     private boolean started;
     private boolean closed;
+    private boolean dragging;
     private long position;
     private long duration;
     private long played;
@@ -86,14 +87,48 @@ final class NativeVlcPlayer {
         ((TextView) activity.findViewById(R.id.vlc_title)).setText(request.getString("title"));
     }
 
+    /** A finger shows and hides the controls and drags along the film. */
+    private void acceptTouch() {
+        activity.findViewById(R.id.vlc_player).setOnClickListener(screen -> {
+            if (controls.getVisibility() == View.VISIBLE) controls.setVisibility(View.GONE);
+            else showControls();
+        });
+        progress.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
+                if (fromUser && duration > 0) time.setText(clock(duration * value / 1000) + " / " + clock(duration));
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar bar) {
+                dragging = true;
+                handler.removeCallbacks(hide);
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar bar) {
+                dragging = false;
+                if (duration > 0) seekBy(duration * bar.getProgress() / 1000 - position);
+                hideLater();
+            }
+        });
+    }
+
     void start(String url, Bundle headers, float volume) {
         activity.findViewById(R.id.vlc_player).setVisibility(View.VISIBLE);
+        acceptTouch();
         waiting.setVisibility(View.VISIBLE);
         pause.setOnClickListener(button -> toggle());
         View back = activity.findViewById(R.id.vlc_rewind);
         View forward = activity.findViewById(R.id.vlc_forward);
-        back.setOnClickListener(button -> seekBy(-BACK_MS));
-        forward.setOnClickListener(button -> seekBy(FORWARD_MS));
+        back.setOnClickListener(button -> {
+            seekBy(-BACK_MS);
+            hideLater();
+        });
+        forward.setOnClickListener(button -> {
+            seekBy(FORWARD_MS);
+            hideLater();
+        });
         int seekable = live ? View.GONE : View.VISIBLE;
         back.setVisibility(seekable);
         forward.setVisibility(seekable);
@@ -309,6 +344,7 @@ final class NativeVlcPlayer {
     }
 
     private void showTime() {
+        if (dragging) return;
         time.setText(duration > 0 ? clock(position()) + " / " + clock(duration) : clock(position()));
         progress.setProgress(duration > 0 ? (int) (1000 * position() / duration) : 0);
     }

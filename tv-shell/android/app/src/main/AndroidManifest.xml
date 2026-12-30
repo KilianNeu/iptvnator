@@ -83,6 +83,7 @@
 
         <activity
             android:name=".ui.NativePlayerActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density"
             android:exported="false" />
 
         <activity

@@ -3,6 +3,8 @@ plugins {
 }
 
 def ffmpegBuildScript = rootProject.file('../scripts/build-media3-ffmpeg.sh')
+// The phone APK is the same app for 64-bit devices only: TVSHELL_PHONE=1.
+def phoneBuild = System.getenv('TVSHELL_PHONE') == '1'
 def ffmpegOutput = layout.buildDirectory.dir('generated/media3Ffmpeg')
 
 android {
@@ -18,6 +20,7 @@ android {
         // APK upgrades the previous one, whichever repository built it. Local builds: 1.
         versionCode = Integer.parseInt(System.getenv('TVSHELL_VERSION_CODE') ?: '1')
         versionName '0.1.0'
+        if (phoneBuild) ndk { abiFilters 'arm64-v8a' }
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 
@@ -77,8 +80,9 @@ android {
             excludes += ['META-INF/LICENSE*', 'META-INF/NOTICE*']
         }
         jniLibs {
-            // TV sticks run 32-bit apps. Elsewhere the app goes without VLC's engine (40 MB each).
-            excludes += ['arm64-v8a', 'x86', 'x86_64'].collectMany {
+            // TV sticks run 32-bit apps, phones 64-bit ones; each APK carries VLC's engine (40 MB)
+            // for its own kind. Elsewhere the app goes without it.
+            excludes += [phoneBuild ? 'armeabi-v7a' : 'arm64-v8a', 'x86', 'x86_64'].collectMany {
                 ["lib/$it/libvlc.so".toString(), "lib/$it/libvlcjni.so".toString()]
             }
         }
