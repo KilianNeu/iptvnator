@@ -1,3 +1,7 @@
+## 1.4.1
+
+- Titel deutscher Gruppen werden zuerst bewertet und auf FSK geprüft
+
 ## 1.4.0
 
 - MDBList-Schlüssel in der Konfiguration eintragen statt am Fernseher

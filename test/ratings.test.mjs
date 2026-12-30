@@ -71,6 +71,16 @@ test('fills reported titles in batches and forgets removed ones', async () => {
     assert.ok(all.scores.some(([id, score]) => id === 10099 && score === 99));
     assert.equal((await call(`scores?type=movie&since=${all.at}`)).scores.length, 0);
 });
+test('titles of German groups are asked for first', async () => {
+    await call('groups', { playlistId: 'g', mediaType: 'show', rows: [[1, 'NETFLIX'], [2, 'GERMANY KINDER'], [3, 'DE - SERIEN']] });
+    calls = [];
+    const rows = [...Array(150)].map((_, i) => [i + 1, 30001 + i, i < 2 ? i + 2 : 1, `Serie ${i}`, 'p', i]);
+    await call('titles', { playlistId: 'g', mediaType: 'show', run: 1, rows, done: true });
+    await wait(900);
+    assert.deepEqual(calls[0].ids.slice(0, 3), [30002, 30001, 30150]);
+    await call('titles', { playlistId: 'g', mediaType: 'show', run: 2, rows: [], done: true });
+    await call('groups', { playlistId: 'g', mediaType: 'show', rows: [] });
+});
 test('picks show only what the library holds', async () => {
     const saved = await call('picks', { items: [{ mediaType: 'movie', tmdbId: 10099, title: 'Da', year: 2026, reason: 'weil' }, { mediaType: 'movie', tmdbId: 5, title: 'Fehlt' }] });
     assert.equal(saved.items.length, 2);

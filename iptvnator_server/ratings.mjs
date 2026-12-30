@@ -90,6 +90,14 @@ ALTER TABLE ratings ADD COLUMN age INTEGER NOT NULL DEFAULT 0;
 UPDATE ratings SET at = 1;`);
 }
 
+/** What this household watches is asked for first: titles of German groups. */
+const LIBRARY = `
+    SELECT t.type, t.tmdb, MAX(t.added) AS added, MAX(g.id IS NOT NULL) AS german
+    FROM titles t LEFT JOIN groups g
+        ON g.playlist = t.playlist AND g.type = t.type AND g.id = t.category
+        AND (g.name GLOB 'DE[ |:-]*' OR g.name LIKE '%GERMAN%' OR g.name LIKE '%DEUTSCH%')
+    GROUP BY t.type, t.tmdb`;
+
 const sql = {
     one: db.prepare('SELECT score, ratings, at FROM ratings WHERE type = ? AND tmdb = ?'),
     save: db.prepare('INSERT OR REPLACE INTO ratings VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
@@ -98,13 +106,13 @@ const sql = {
     dropTitles: db.prepare('DELETE FROM titles WHERE playlist = ? AND type = ? AND seen <> ?'),
     due: db.prepare(`
         SELECT t.type, t.tmdb FROM (
-            SELECT type, tmdb, MAX(added) AS added FROM titles GROUP BY type, tmdb
+            ${LIBRARY}
         ) t LEFT JOIN ratings r ON r.type = t.type AND r.tmdb = t.tmdb
         WHERE t.type = @type AND (
             r.at IS NULL OR r.at < @old
             OR (r.at < @new AND (t.added > @since OR r.year >= @year))
         )
-        ORDER BY r.at IS NOT NULL, t.added DESC LIMIT @limit`),
+        ORDER BY r.at IS NOT NULL, t.german DESC, t.added DESC LIMIT @limit`),
     get: db.prepare('SELECT value FROM state WHERE key = ?'),
     set: db.prepare('INSERT OR REPLACE INTO state VALUES (?, ?)'),
     picks: db.prepare(`
@@ -306,10 +314,10 @@ async function askFsk(type, id) {
 
 const fskDue = db.prepare(`
     SELECT t.type, t.tmdb FROM (
-        SELECT type, tmdb, MAX(added) AS added FROM titles GROUP BY type, tmdb
+        ${LIBRARY}
     ) t LEFT JOIN fsk f ON f.type = t.type AND f.tmdb = t.tmdb
     WHERE f.at IS NULL OR f.at < CASE WHEN f.age IS NULL THEN @unknown ELSE @known END
-    ORDER BY f.at IS NOT NULL, t.added DESC LIMIT @limit`);
+    ORDER BY f.at IS NOT NULL, t.german DESC, t.added DESC LIMIT @limit`);
 const fskSave = db.prepare('INSERT OR REPLACE INTO fsk VALUES (?, ?, ?, ?)');
 
 let fskQueue = [];
