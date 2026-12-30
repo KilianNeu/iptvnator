@@ -1,3 +1,8 @@
+## 1.3.0
+
+- Deutsche Altersfreigabe (FSK) zu jedem Titel, mit eigenem TMDB-Schlüssel
+- Kinderprofil: alles bis `kids_max_fsk`, höher Eingestuftes nie
+
 ## 1.2.0
 
 - Eigene Bewertungen („Wie war der Film?“), je Profil

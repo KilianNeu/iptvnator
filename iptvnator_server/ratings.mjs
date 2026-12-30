@@ -25,6 +25,15 @@ const BATCH = 100;
 /** The background leaves this much of the daily quota for what is on screen. */
 const RESERVE = 300;
 const MAX_BODY = 8 * 1024 * 1024;
+const TMDB_HOST = env.TMDB_URL ?? 'https://api.themoviedb.org/3';
+const TMDB_KEY = (env.TMDB_KEY ?? '').trim();
+/** TMDB answers one title at a time and has no daily limit. */
+const FSK_AT_ONCE = 5;
+const FSK_EVERY_MS = Number(env.FSK_EVERY_MS ?? 1000);
+const FSK_AGES = [0, 6, 12, 16, 18];
+const FSK_KNOWN_MS = 180 * DAY;
+const FSK_UNKNOWN_MS = 30 * DAY;
+const KIDS_MAX_FSK = FSK_AGES.includes(Number(env.KIDS_MAX_FSK || NaN)) ? Number(env.KIDS_MAX_FSK) : 12;
 const VERDICTS = ['great', 'fine', 'bad'];
 /** Parts of further group names a kids profile may see, from the app's options. */
 const KIDS_GROUPS = (() => {
@@ -64,6 +73,10 @@ CREATE TABLE IF NOT EXISTS verdicts (
     scope TEXT NOT NULL, type TEXT NOT NULL, tmdb INTEGER NOT NULL,
     title TEXT NOT NULL, verdict TEXT NOT NULL, at INTEGER NOT NULL,
     PRIMARY KEY (scope, type, tmdb)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS fsk (
+    type TEXT NOT NULL, tmdb INTEGER NOT NULL, age INTEGER, at INTEGER NOT NULL,
+    PRIMARY KEY (type, tmdb)
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
 `);
@@ -249,6 +262,93 @@ async function mdblist(body) {
           };
 }
 
+let fskPausedUntil = 0;
+let fskProblem = TMDB_KEY ? null : 'no key';
+
+/**
+ * The German rating of one title: a number, null when TMDB has none and
+ * undefined when it did not answer. Of several cuts the strictest counts.
+ */
+async function askFsk(type, id) {
+    const path = type === 'movie' ? `/movie/${id}/release_dates` : `/tv/${id}/content_ratings`;
+    const token = TMDB_KEY.length > 40;
+    let response;
+    try {
+        response = await fetch(`${TMDB_HOST}${path}${token ? '' : `?api_key=${encodeURIComponent(TMDB_KEY)}`}`, {
+            headers: token ? { Authorization: `Bearer ${TMDB_KEY}` } : {},
+            signal: AbortSignal.timeout(15_000),
+        });
+    } catch {
+        fskPausedUntil = Date.now() + 60_000;
+        return undefined;
+    }
+    if (response.status === 404) return null;
+    if (!response.ok) {
+        const refused = response.status === 401 || response.status === 403;
+        fskProblem = refused ? 'key refused' : `status ${response.status}`;
+        fskPausedUntil = Date.now() + (refused ? 60 : 1) * 60_000;
+        return undefined;
+    }
+    const body = await response.json().catch(() => null);
+    if (!Array.isArray(body?.results)) return undefined;
+    fskProblem = null;
+    const german = body.results.filter((row) => row?.iso_3166_1 === 'DE');
+    const ages = german
+        .flatMap((row) => (type === 'movie' ? (row.release_dates ?? []).map((entry) => entry?.certification) : [row.rating]))
+        .map((text) => /\d+/.exec(String(text ?? ''))?.[0])
+        .filter((text) => text !== undefined)
+        .map(Number)
+        .filter((age) => FSK_AGES.includes(age));
+    return ages.length ? Math.max(...ages) : null;
+}
+
+const fskDue = db.prepare(`
+    SELECT t.type, t.tmdb FROM (
+        SELECT type, tmdb, MAX(added) AS added FROM titles GROUP BY type, tmdb
+    ) t LEFT JOIN fsk f ON f.type = t.type AND f.tmdb = t.tmdb
+    WHERE f.at IS NULL OR f.at < CASE WHEN f.age IS NULL THEN @unknown ELSE @known END
+    ORDER BY f.at IS NOT NULL, t.added DESC LIMIT @limit`);
+const fskSave = db.prepare('INSERT OR REPLACE INTO fsk VALUES (?, ?, ?, ?)');
+
+let fskQueue = [];
+let fskRunning = false;
+let fskIdleUntil = 0;
+async function fillFsk() {
+    const now = Date.now();
+    if (fskRunning || !TMDB_KEY || now < fskPausedUntil) return;
+    if (!fskQueue.length) {
+        if (now < fskIdleUntil) return;
+        fskQueue = fskDue.all({ limit: 500, unknown: now - FSK_UNKNOWN_MS, known: now - FSK_KNOWN_MS });
+        if (!fskQueue.length) {
+            fskIdleUntil = now + 60 * FSK_EVERY_MS;
+            return;
+        }
+    }
+    fskRunning = true;
+    try {
+        const titles = fskQueue.splice(0, FSK_AT_ONCE);
+        const ages = await Promise.all(titles.map((title) => askFsk(title.type, title.tmdb)));
+        db.transaction(() => {
+            titles.forEach((title, index) => {
+                if (ages[index] !== undefined) fskSave.run(title.type, title.tmdb, ages[index], now);
+            });
+        })();
+        if (!fskQueue.length) console.log(`[ratings] fsk: ${db.prepare('SELECT COUNT(age) n FROM fsk').get().n} known${fskProblem ? `, ${fskProblem}` : ''}`);
+    } catch (error) {
+        console.error('[ratings] fsk failed:', error?.message);
+    } finally {
+        fskRunning = false;
+    }
+}
+setInterval(fillFsk, FSK_EVERY_MS).unref();
+
+/** Titles a kids profile may see, and those it may not see in any group. */
+function kidsTitles(type) {
+    const ids = (condition) =>
+        db.prepare(`SELECT tmdb FROM fsk WHERE type = ? AND age ${condition} ?`).pluck().all(type, KIDS_MAX_FSK);
+    return { allowed: ids('<='), blocked: ids('>') };
+}
+
 function saveTitles(body) {
     const { playlistId, mediaType, run, rows, done } = body;
     if (
@@ -374,6 +474,7 @@ function status() {
             LEFT JOIN ratings r ON r.type = t.type AND r.tmdb = t.tmdb WHERE r.at IS NULL`),
         remaining: Number.isFinite(remaining) ? remaining : null,
         pausedUntil,
+        fsk: { known: count('SELECT COUNT(age) n FROM fsk'), checked: count('SELECT COUNT(*) n FROM fsk'), max: KIDS_MAX_FSK, problem: fskProblem },
     };
 }
 
@@ -448,6 +549,9 @@ createServer(async (request, response) => {
         if (route === 'GET /ratings/search') return send(200, search(url.searchParams));
         if (route === 'GET /ratings/groups') return send(200, listGroups());
         if (route === 'GET /ratings/kids') return send(200, { groups: KIDS_GROUPS });
+        if (route === 'GET /ratings/kids-titles') {
+            return send(200, { maxFsk: KIDS_MAX_FSK, movie: kidsTitles('movie'), show: kidsTitles('show') });
+        }
         if (route === 'GET /ratings/verdicts') return send(200, listVerdicts(url.searchParams.get('scope')));
         if (route === 'GET /ratings/status') return send(200, status());
         if (request.method !== 'POST') return send(404, { status: 'error' });

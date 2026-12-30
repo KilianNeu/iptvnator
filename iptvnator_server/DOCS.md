@@ -15,7 +15,13 @@ fragt er die Titel der Playlist ab und lässt vom Tageslimit 300 Anfragen übrig
 
 ## Kinderprofil
 
-In einem Kinderprofil zeigt die App nur Gruppen, deren Name eindeutig für Kinder
-ist (Kinder, Kids, Zeichentrick, Cartoon, KiKA und ähnliche). Weitere Gruppen
-lassen sich mit `kids_groups` freigeben: je Eintrag ein Teil des Gruppennamens,
-zum Beispiel `DE | FAMILIE`. Danach die App neu starten.
+Mit einem TMDB-Schlüssel (`tmdb_key`, kostenlos auf themoviedb.org unter
+Einstellungen → API) fragt der Server zu jedem Titel die deutsche FSK-Freigabe
+ab. Ein Kinderprofil zeigt dann aus allen Gruppen die Titel bis `kids_max_fsk`.
+Höher eingestufte Titel zeigt es nie, auch nicht in Kindergruppen.
+
+Titel ohne bekannte Freigabe, Sender und alles ohne TMDB-Schlüssel richten sich
+nach der Gruppe: Gezeigt wird, was eindeutig für Kinder ist (Kinder, Kids,
+Zeichentrick, Cartoon, KiKA und ähnliche). Weitere Gruppen lassen sich mit
+`kids_groups` freigeben: je Eintrag ein Teil des Gruppennamens, zum Beispiel
+`DE | FAMILIE`. Danach die App neu starten.

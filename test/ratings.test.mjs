@@ -19,14 +19,27 @@ const mdb = createServer(async (q, s) => {
     s.end(JSON.stringify(ids.filter((id) => id !== 404).map((id) => ({ ids: { tmdb: id }, year: 1990 + (id % 40), genres: [{ id: 1, title: 'action' }, { id: 2, title: id % 2 ? 'science-fiction' : 'drama' }], age_rating: 12, score: 10, score_average: id % 100, ratings: [{ source: 'imdb', value: 7.4 }, { source: 'letterboxd', value: 7.8 }, { source: 'trakt', value: 80 }] }))));
 }).listen(0);
 await new Promise((r) => mdb.once('listening', r));
-const child = spawn(process.execPath, ['iptvnator_server/ratings.mjs'], { stdio: 'inherit', env: { ...process.env, RATINGS_PORT: '3199', KIDS_GROUPS: '["DE | FAMILIE", " "]', RATINGS_DB: join(mkdtempSync(join(tmpdir(), 'r-')), 'r.db'), RATINGS_FILL_MS: '300', MDBLIST_URL: `http://127.0.0.1:${mdb.address().port}`, IPTVNATOR_ACCESS_TOKEN: 'secret-token', CLIENT_URL: 'http://127.0.0.1:43330' } });
+const tmdbAsked = [];
+const tmdb = createServer((q, s) => {
+    const url = new URL(q.url, 'http://x');
+    tmdbAsked.push(url.pathname);
+    const [, kind, id] = url.pathname.split('/');
+    const de = Number(id) % 4;
+    const json = { 'Content-Type': 'application/json' };
+    if (url.searchParams.get('api_key') !== 'tk') { s.writeHead(401, json); return s.end('{}'); }
+    if (de === 3) { s.writeHead(404, json); return s.end('{}'); }
+    s.writeHead(200, json);
+    s.end(JSON.stringify({ results: [{ iso_3166_1: 'US', release_dates: [{ certification: 'R' }], rating: 'TV-MA' }, ...(kind === 'movie' && de < 2 ? [{ iso_3166_1: 'DE', release_dates: [{ certification: '' }, { certification: '6' }, { certification: de ? 'FSK 16' : '12' }] }] : [])] }));
+}).listen(0);
+await new Promise((r) => tmdb.once('listening', r));
+const child = spawn(process.execPath, ['iptvnator_server/ratings.mjs'], { stdio: 'inherit', env: { ...process.env, RATINGS_PORT: '3199', TMDB_KEY: 'tk', TMDB_URL: `http://127.0.0.1:${tmdb.address().port}`, FSK_EVERY_MS: '10', KIDS_GROUPS: '["DE | FAMILIE", " "]', RATINGS_DB: join(mkdtempSync(join(tmpdir(), 'r-')), 'r.db'), RATINGS_FILL_MS: '300', MDBLIST_URL: `http://127.0.0.1:${mdb.address().port}`, IPTVNATOR_ACCESS_TOKEN: 'secret-token', CLIENT_URL: 'http://127.0.0.1:43330' } });
 const call = async (path, body, token = 'secret-token') => {
     const r = await fetch(`http://127.0.0.1:3199/ratings/${path}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}`, Origin: 'http://127.0.0.1:43330' }, body: body && JSON.stringify(body) });
     return { code: r.status, origin: r.headers.get('access-control-allow-origin'), ...(await r.json()) };
 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 await wait(700);
-test.after(() => { child.kill(); mdb.close(); });
+test.after(() => { child.kill(); mdb.close(); tmdb.close(); });
 
 test('needs the token', async () => { assert.equal((await call('status', null, 'x')).code, 401); });
 test('a device without a key gets "key" until the house has one', async () => {
@@ -103,4 +116,17 @@ test('scores carry year and genres in small numbers', async () => {
     assert.equal(year, 1990 + (10099 % 40));
     assert.deepEqual(genres.filter((_, bit) => Math.floor(mask / 2 ** bit) % 2).sort(), ['action', 'science fiction']);
     assert.equal((await call('search?genre=science&min=99')).items[0].tmdbId, 10099);
+});
+
+test('kids titles follow the strictest German rating', async () => {
+    await wait(1500);
+    const { maxFsk, movie } = await call('kids-titles');
+    assert.equal(maxFsk, 12);
+    assert.ok(movie.allowed.length > 10 && movie.allowed.every((id) => id % 4 === 0));
+    assert.ok(movie.blocked.length > 10 && movie.blocked.every((id) => id % 4 === 1));
+    const { fsk } = await call('status');
+    assert.ok(fsk.checked > fsk.known && fsk.problem === null);
+    const before = tmdbAsked.length;
+    await wait(900);
+    assert.equal(tmdbAsked.length, before);
 });
