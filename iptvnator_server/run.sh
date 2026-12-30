@@ -11,4 +11,13 @@ export IPTVNATOR_ACCESS_TOKEN
 # The TV shell's page is served from this loopback origin.
 export CLIENT_URL="http://127.0.0.1:43330"
 
+# Restarted on its own: without it the devices ask MDBList themselves.
+(
+    while :; do
+        node /opt/ratings/ratings.mjs || true
+        echo "[ratings] stopped, restarting"
+        sleep 5
+    done
+) &
+
 exec iptvnator-entrypoint

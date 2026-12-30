@@ -6,3 +6,9 @@
 
 Port 4333 ist nur für das Heimnetz gedacht. Nicht nach außen freigeben: Der
 Server speichert die Zugangsdaten der Playlist.
+
+## Bewertungen
+
+Der Server merkt sich MDBList-Bewertungen für alle Geräte. Den Schlüssel
+übernimmt er vom ersten Gerät, das einen gültigen mitschickt. Im Hintergrund
+fragt er die Titel der Playlist ab und lässt vom Tageslimit 300 Anfragen übrig.

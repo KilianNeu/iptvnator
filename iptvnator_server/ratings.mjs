@@ -1,0 +1,333 @@
+/**
+ * One MDBList cache for every device in the house. Answers the same protocol as
+ * the TV shell's own backend, fills itself in the background from the titles
+ * the devices report, and keeps the list behind the "For you" row.
+ */
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+
+const env = process.env;
+const Database = createRequire(
+    env.RATINGS_REQUIRE_FROM ?? '/opt/iptvnator/web-backend/main.cjs'
+)('better-sqlite3');
+const PORT = Number(env.RATINGS_PORT ?? 3100);
+const TOKEN = env.IPTVNATOR_ACCESS_TOKEN ?? '';
+const ORIGIN = env.CLIENT_URL ?? '';
+const HOST = env.MDBLIST_URL ?? 'https://api.mdblist.com';
+const FILL_EVERY_MS = Number(env.RATINGS_FILL_MS ?? 20_000);
+const DAY = 86_400_000;
+const FRESH_MS = 14 * DAY;
+const BATCH = 100;
+/** The background leaves this much of the daily quota for what is on screen. */
+const RESERVE = 300;
+const MAX_BODY = 8 * 1024 * 1024;
+const SOURCES = ['imdb', 'tomatoes', 'metacritic', 'letterboxd'];
+
+const db = new Database(env.RATINGS_DB ?? '/data/ratings.db');
+db.pragma('journal_mode = WAL');
+db.exec(`
+CREATE TABLE IF NOT EXISTS ratings (
+    type TEXT NOT NULL, tmdb INTEGER NOT NULL, score INTEGER NOT NULL,
+    ratings TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (type, tmdb)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS ratings_at ON ratings (type, at);
+CREATE TABLE IF NOT EXISTS titles (
+    playlist TEXT NOT NULL, type TEXT NOT NULL, xtream INTEGER NOT NULL,
+    tmdb INTEGER NOT NULL, category INTEGER NOT NULL, title TEXT NOT NULL,
+    poster TEXT NOT NULL, added INTEGER NOT NULL, seen INTEGER NOT NULL,
+    PRIMARY KEY (playlist, type, xtream)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS titles_tmdb ON titles (type, tmdb);
+CREATE TABLE IF NOT EXISTS picks (
+    position INTEGER PRIMARY KEY, type TEXT NOT NULL, tmdb INTEGER NOT NULL,
+    title TEXT NOT NULL, year INTEGER, reason TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+`);
+
+const sql = {
+    one: db.prepare('SELECT score, ratings, at FROM ratings WHERE type = ? AND tmdb = ?'),
+    save: db.prepare('INSERT OR REPLACE INTO ratings VALUES (?, ?, ?, ?, ?)'),
+    since: db.prepare('SELECT tmdb, score FROM ratings WHERE type = ? AND at > ? AND score > 0'),
+    title: db.prepare('INSERT OR REPLACE INTO titles VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'),
+    dropTitles: db.prepare('DELETE FROM titles WHERE playlist = ? AND type = ? AND seen <> ?'),
+    due: db.prepare(`
+        SELECT t.type, t.tmdb FROM (
+            SELECT type, tmdb, MAX(added) AS added FROM titles GROUP BY type, tmdb
+        ) t LEFT JOIN ratings r ON r.type = t.type AND r.tmdb = t.tmdb
+        WHERE t.type = ? AND (r.at IS NULL OR r.at < ?)
+        ORDER BY r.at IS NOT NULL, t.added DESC LIMIT ?`),
+    get: db.prepare('SELECT value FROM state WHERE key = ?'),
+    set: db.prepare('INSERT OR REPLACE INTO state VALUES (?, ?)'),
+    picks: db.prepare(`
+        SELECT p.*, r.score, (
+            SELECT json_object('playlistId', playlist, 'xtreamId', xtream,
+                'categoryId', category, 'poster', poster)
+            FROM titles t WHERE t.type = p.type AND t.tmdb = p.tmdb
+            ORDER BY t.added DESC LIMIT 1
+        ) AS copy
+        FROM picks p LEFT JOIN ratings r ON r.type = p.type AND r.tmdb = p.tmdb
+        ORDER BY p.position`),
+};
+const state = (key) => sql.get.get(key)?.value;
+
+/** Set by a refusal; nothing is asked before. */
+let pausedUntil = 0;
+let remaining = Number(state('remaining') ?? NaN);
+let resetAt = Number(state('resetAt') ?? 0);
+
+async function askMdblist(type, ids, key) {
+    if (Date.now() < pausedUntil) return 'limit';
+    let response;
+    try {
+        response = await fetch(`${HOST}/tmdb/${type}/?apikey=${encodeURIComponent(key)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ids }),
+            signal: AbortSignal.timeout(30_000),
+        });
+    } catch {
+        pausedUntil = Date.now() + 60_000;
+        return 'error';
+    }
+    noteQuota(response.headers);
+    if (response.status === 401 || response.status === 403) return 'key';
+    if (response.status === 429) return limited(response.headers.get('retry-after'));
+    const rows = await response.json().catch(() => null);
+    if (!Array.isArray(rows)) {
+        const message = String(rows?.error ?? rows?.detail ?? '').toLowerCase();
+        if (message.includes('limit')) return limited(null);
+        if (message.includes('key')) return 'key';
+        pausedUntil = Date.now() + 60_000;
+        return 'error';
+    }
+    const byId = new Map(rows.map((row) => [Number(row?.ids?.tmdb ?? row?.id), row]));
+    const now = Date.now();
+    db.transaction(() => {
+        for (const id of ids) {
+            const row = byId.get(id);
+            sql.save.run(type, id, scoreOf(row), JSON.stringify(ratingsOf(row)), now);
+        }
+    })();
+    return 'ok';
+}
+
+function noteQuota(headers) {
+    const left = Number(headers.get('x-ratelimit-remaining') ?? NaN);
+    const reset = Number(headers.get('x-ratelimit-reset') ?? NaN);
+    if (Number.isFinite(left)) sql.set.run('remaining', String((remaining = left)));
+    if (Number.isFinite(reset)) sql.set.run('resetAt', String((resetAt = reset * 1000)));
+}
+
+function limited(retryAfter) {
+    const wait = Number(retryAfter);
+    const midnight = Math.ceil(Date.now() / DAY) * DAY;
+    pausedUntil =
+        wait > 0 ? Math.min(Date.now() + wait * 1000, midnight + 60_000) : Date.now() + 15 * 60_000;
+    return 'limit';
+}
+
+function scoreOf(row) {
+    const score = Number(row?.score_average ?? 0) || Number(row?.score ?? 0);
+    return score > 0 && score <= 100 ? Math.round(score) : 0;
+}
+
+/** Batch answers give Letterboxd out of 10, a single title out of 5. */
+function ratingsOf(row) {
+    const list = Array.isArray(row?.ratings) ? row.ratings : [];
+    return SOURCES.flatMap((source) => {
+        const value = Number(list.find((entry) => entry?.source === source)?.value);
+        if (!(value > 0)) return [];
+        return [{ source, value: source === 'letterboxd' ? value / 2 : value }];
+    });
+}
+
+/** The same request a device would send to its own backend. */
+async function mdblist(body) {
+    const type = body.mediaType;
+    if (type !== 'movie' && type !== 'show') return { status: 'error' };
+    const single = body.tmdbIds === undefined;
+    const ids = (single ? [body.tmdbId] : body.tmdbIds)
+        .map(Number)
+        .filter((id) => Number.isSafeInteger(id) && id > 0)
+        .slice(0, BATCH);
+    const given = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
+    const key = given || state('key') || '';
+    if (!key) return { status: 'key' };
+
+    // A key the house does not know yet is always tried, so that the settings
+    // page reports on the key itself and not on the cache.
+    const newKey = given !== '' && given !== state('key');
+    const missing = newKey ? ids : ids.filter((id) => !sql.one.get(type, id));
+    const status = missing.length ? await askMdblist(type, missing, key) : 'ok';
+    if (newKey && status === 'ok') sql.set.run('key', given);
+
+    const known = ids.map((id) => [id, sql.one.get(type, id)]).filter(([, row]) => row);
+    if (newKey ? status !== 'ok' : !known.length && ids.length) return { status };
+    return single
+        ? { status: 'ok', ratings: JSON.parse(known[0]?.[1].ratings ?? '[]') }
+        : {
+              status: 'ok',
+              scores: Object.fromEntries(known.map(([id, row]) => [id, row.score])),
+          };
+}
+
+function saveTitles(body) {
+    const { playlistId, mediaType, run, rows, done } = body;
+    if (
+        typeof playlistId !== 'string' || !playlistId || playlistId.length > 200 ||
+        (mediaType !== 'movie' && mediaType !== 'show') ||
+        !Number.isSafeInteger(run) || !Array.isArray(rows) || rows.length > 5000
+    ) return null;
+    db.transaction(() => {
+        for (const [xtream, tmdb, category, title, poster, added] of rows) {
+            if (!(Number(xtream) > 0) || !(Number(tmdb) > 0)) continue;
+            sql.title.run(
+                playlistId, mediaType, Number(xtream), Number(tmdb), Number(category) || 0,
+                String(title ?? '').slice(0, 300), String(poster ?? '').slice(0, 500),
+                Number(added) || 0, run
+            );
+        }
+        if (done) sql.dropTitles.run(playlistId, mediaType, run);
+    })();
+    return { ok: true };
+}
+
+function savePicks(body) {
+    if (!Array.isArray(body.items) || body.items.length > 50) return null;
+    const insert = db.prepare('INSERT INTO picks VALUES (?, ?, ?, ?, ?, ?)');
+    db.transaction(() => {
+        db.exec('DELETE FROM picks');
+        body.items.forEach((item, index) => {
+            if (item.mediaType !== 'movie' && item.mediaType !== 'show') return;
+            if (!(Number(item.tmdbId) > 0)) return;
+            insert.run(
+                index, item.mediaType, Number(item.tmdbId), String(item.title ?? ''),
+                Number(item.year) || null, String(item.reason ?? '').slice(0, 200)
+            );
+        });
+    })();
+    return listPicks(true);
+}
+
+/** Devices get what the library holds; `all` also names what it does not. */
+function listPicks(all) {
+    const items = sql.picks.all().map((row) => ({
+        mediaType: row.type, tmdbId: row.tmdb, title: row.title, year: row.year,
+        reason: row.reason, score: row.score ?? 0, ...(row.copy ? JSON.parse(row.copy) : {}),
+    }));
+    return { items: all ? items : items.filter((item) => item.playlistId) };
+}
+
+/** For whoever writes the picks: what is in the library, best first. */
+function search(params) {
+    const type = params.get('type') === 'show' ? 'show' : 'movie';
+    const text = `%${(params.get('q') ?? '').replace(/[%_\\]/g, '\\$&')}%`;
+    return {
+        items: db.prepare(`
+            SELECT t.tmdb AS tmdbId, MIN(t.title) AS title, MAX(t.added) AS added,
+                COALESCE(r.score, 0) AS score
+            FROM titles t LEFT JOIN ratings r ON r.type = t.type AND r.tmdb = t.tmdb
+            WHERE t.type = ? AND t.title LIKE ? ESCAPE '\\' AND COALESCE(r.score, 0) >= ?
+            GROUP BY t.tmdb ORDER BY score DESC, added DESC LIMIT ?`)
+            .all(type, text, Number(params.get('min')) || 0, Math.min(Number(params.get('limit')) || 50, 500)),
+    };
+}
+
+function status() {
+    const count = (query) => db.prepare(query).get().n;
+    return {
+        hasKey: !!state('key'),
+        rated: count('SELECT COUNT(*) n FROM ratings'),
+        titles: count('SELECT COUNT(*) n FROM titles'),
+        open: count(`SELECT COUNT(*) n FROM (SELECT DISTINCT type, tmdb FROM titles) t
+            LEFT JOIN ratings r ON r.type = t.type AND r.tmdb = t.tmdb WHERE r.at IS NULL`),
+        remaining: Number.isFinite(remaining) ? remaining : null,
+        pausedUntil,
+    };
+}
+
+let filling = false;
+async function fill() {
+    const key = state('key');
+    if (filling || !key || Date.now() < pausedUntil) return;
+    if (remaining <= RESERVE && Date.now() < resetAt) return;
+    filling = true;
+    try {
+        for (const type of ['movie', 'show']) {
+            const ids = sql.due.all(type, Date.now() - FRESH_MS, BATCH).map((row) => row.tmdb);
+            if (!ids.length) continue;
+            const before = remaining;
+            const answer = await askMdblist(type, ids, key);
+            console.log(`[ratings] ${type}: ${ids.length} titles, ${answer}, quota ${before} -> ${remaining}`);
+            break;
+        }
+    } catch (error) {
+        console.error('[ratings] fill failed:', error?.message);
+    } finally {
+        filling = false;
+    }
+}
+setInterval(fill, FILL_EVERY_MS).unref();
+
+const digest = (value) => createHash('sha256').update(value).digest();
+const authorized = (header) =>
+    !!TOKEN && timingSafeEqual(digest((header ?? '').replace(/^Bearer\s+/i, '')), digest(TOKEN));
+
+async function readBody(request) {
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of request) {
+        size += chunk.length;
+        if (size > MAX_BODY) return null;
+        chunks.push(chunk);
+    }
+    try {
+        const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        return body && typeof body === 'object' ? body : null;
+    } catch {
+        return null;
+    }
+}
+
+createServer(async (request, response) => {
+    const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Origin' };
+    if (ORIGIN && request.headers.origin === ORIGIN) {
+        headers['Access-Control-Allow-Origin'] = ORIGIN;
+        headers['Access-Control-Allow-Headers'] = 'Authorization, Content-Type';
+        headers['Access-Control-Max-Age'] = '86400';
+    }
+    const send = (code, body) => {
+        response.writeHead(code, headers);
+        response.end(body === undefined ? undefined : JSON.stringify(body));
+    };
+    try {
+        if (request.method === 'OPTIONS') return send(204);
+        if (!authorized(request.headers.authorization)) return send(401, { status: 'error' });
+        const url = new URL(request.url, 'http://ratings');
+        const route = `${request.method} ${url.pathname}`;
+        if (route === 'GET /ratings/scores') {
+            const type = url.searchParams.get('type') === 'show' ? 'show' : 'movie';
+            const now = Date.now();
+            const since = Number(url.searchParams.get('since')) || 0;
+            return send(200, { at: now, scores: sql.since.raw().all(type, since) });
+        }
+        if (route === 'GET /ratings/picks') return send(200, listPicks(url.searchParams.has('all')));
+        if (route === 'GET /ratings/search') return send(200, search(url.searchParams));
+        if (route === 'GET /ratings/status') return send(200, status());
+        if (request.method !== 'POST') return send(404, { status: 'error' });
+        const body = await readBody(request);
+        if (!body) return send(400, { status: 'error' });
+        const answer =
+            url.pathname === '/ratings/mdblist' ? await mdblist(body)
+            : url.pathname === '/ratings/titles' ? saveTitles(body)
+            : url.pathname === '/ratings/picks' ? savePicks(body)
+            : undefined;
+        if (answer === undefined) return send(404, { status: 'error' });
+        return send(answer ? 200 : 400, answer ?? { status: 'error' });
+    } catch (error) {
+        console.error('[ratings] request failed:', error?.message);
+        return response.headersSent ? response.end() : send(500, { status: 'error' });
+    }
+}).listen(PORT, '127.0.0.1', () => console.log(`[ratings] listening on ${PORT}`));

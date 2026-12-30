@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+
+let calls = [], quota = 1000, refuse = false;
+const mdb = createServer(async (q, s) => {
+    let raw = ''; for await (const c of q) raw += c;
+    const key = new URL(q.url, 'http://x').searchParams.get('apikey');
+    const { ids } = JSON.parse(raw);
+    calls.push({ path: q.url.split('?')[0], ids });
+    const h = { 'Content-Type': 'application/json', 'X-RateLimit-Remaining': String(--quota), 'X-RateLimit-Reset': String(Math.floor(Date.now() / 1000) + 3600) };
+    if (key !== 'good') { s.writeHead(403, h); return s.end('{}'); }
+    if (refuse) { s.writeHead(429, { ...h, 'Retry-After': '1' }); return s.end('{}'); }
+    s.writeHead(200, h);
+    s.end(JSON.stringify(ids.filter((id) => id !== 404).map((id) => ({ ids: { tmdb: id }, score: 10, score_average: id % 100, ratings: [{ source: 'imdb', value: 7.4 }, { source: 'letterboxd', value: 7.8 }, { source: 'trakt', value: 80 }] }))));
+}).listen(0);
+await new Promise((r) => mdb.once('listening', r));
+const child = spawn(process.execPath, ['iptvnator_server/ratings.mjs'], { stdio: 'inherit', env: { ...process.env, RATINGS_PORT: '3199', RATINGS_DB: join(mkdtempSync(join(tmpdir(), 'r-')), 'r.db'), RATINGS_FILL_MS: '300', MDBLIST_URL: `http://127.0.0.1:${mdb.address().port}`, IPTVNATOR_ACCESS_TOKEN: 'secret-token', CLIENT_URL: 'http://127.0.0.1:43330' } });
+const call = async (path, body, token = 'secret-token') => {
+    const r = await fetch(`http://127.0.0.1:3199/ratings/${path}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}`, Origin: 'http://127.0.0.1:43330' }, body: body && JSON.stringify(body) });
+    return { code: r.status, origin: r.headers.get('access-control-allow-origin'), ...(await r.json()) };
+};
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+await wait(700);
+test.after(() => { child.kill(); mdb.close(); });
+
+test('needs the token', async () => { assert.equal((await call('status', null, 'x')).code, 401); });
+test('a device without a key gets "key" until the house has one', async () => {
+    assert.equal((await call('mdblist', { mediaType: 'movie', tmdbId: 1 })).status, 'key');
+    assert.equal((await call('mdblist', { apiKey: 'bad', mediaType: 'movie', tmdbId: 1 })).status, 'key');
+    assert.equal((await call('mdblist', { apiKey: 'good', mediaType: 'movie', tmdbId: 170 })).status, 'ok');
+});
+test('asks once for all devices, also without their own key', async () => {
+    calls = [];
+    const first = await call('mdblist', { mediaType: 'movie', tmdbIds: [150, 151, 404] });
+    assert.deepEqual(first.scores, { 150: 50, 151: 51, 404: 0 });
+    assert.equal(first.origin, 'http://127.0.0.1:43330');
+    await call('mdblist', { mediaType: 'movie', tmdbIds: [151, 150, 404] });
+    const detail = await call('mdblist', { mediaType: 'movie', tmdbId: 151 });
+    assert.deepEqual(detail.ratings, [{ source: 'imdb', value: 7.4 }, { source: 'letterboxd', value: 3.9 }]);
+    assert.equal(calls.length, 1);
+});
+test('fills reported titles in batches and forgets removed ones', async () => {
+    calls = [];
+    const rows = [...Array(250)].map((_, i) => [i + 1, 10001 + i, 7, `Film ${i}`, 'p', i]);
+    await call('titles', { playlistId: 'a', mediaType: 'movie', run: 1, rows, done: true });
+    await wait(1500);
+    assert.deepEqual(calls.map((c) => c.ids.length), [100, 100, 50]);
+    assert.equal(calls[0].ids[0], 10250);
+    assert.equal((await call('status')).open, 0);
+    await call('titles', { playlistId: 'a', mediaType: 'movie', run: 2, rows: rows.slice(0, 99), done: true });
+    assert.equal((await call('status')).titles, 99);
+    const all = await call('scores?type=movie');
+    assert.ok(all.scores.some(([id, score]) => id === 10099 && score === 99));
+    assert.equal((await call(`scores?type=movie&since=${all.at}`)).scores.length, 0);
+});
+test('picks show only what the library holds', async () => {
+    const saved = await call('picks', { items: [{ mediaType: 'movie', tmdbId: 10099, title: 'Da', year: 2026, reason: 'weil' }, { mediaType: 'movie', tmdbId: 5, title: 'Fehlt' }] });
+    assert.equal(saved.items.length, 2);
+    const { items } = await call('picks');
+    assert.equal(items.length, 1);
+    assert.deepEqual([items[0].playlistId, items[0].xtreamId, items[0].score, items[0].reason], ['a', 99, 99, 'weil']);
+    assert.equal((await call('search?q=film%209&min=90')).items.length, 9);
+});
+test('the background keeps a reserve, a refusal pauses and known scores stay', async () => {
+    quota = 201; await call('mdblist', { mediaType: 'movie', tmdbIds: [777] }); calls = [];
+    await call('titles', { playlistId: 'a', mediaType: 'show', run: 1, rows: [[1, 60, 1, 'S', '', 1]], done: true });
+    await wait(900);
+    assert.equal(calls.length, 0);
+    refuse = true;
+    assert.equal((await call('mdblist', { mediaType: 'show', tmdbIds: [61] })).status, 'limit');
+    assert.equal((await call('mdblist', { mediaType: 'movie', tmdbIds: [150, 99999] })).scores[150], 50);
+});
