@@ -11,7 +11,8 @@ KIDS_GROUPS="$(node -p 'JSON.stringify(JSON.parse(require("node:fs").readFileSyn
 export KIDS_GROUPS
 TMDB_KEY="$(node -p 'JSON.parse(require("node:fs").readFileSync("/data/options.json","utf8")).tmdb_key || ""')"
 KIDS_MAX_FSK="$(node -p 'JSON.parse(require("node:fs").readFileSync("/data/options.json","utf8")).kids_max_fsk ?? "12"')"
-export TMDB_KEY KIDS_MAX_FSK
+MDBLIST_KEY="$(node -p 'JSON.parse(require("node:fs").readFileSync("/data/options.json","utf8")).mdblist_key || ""')"
+export TMDB_KEY MDBLIST_KEY KIDS_MAX_FSK
 
 # The TV shell's page is served from this loopback origin.
 export CLIENT_URL="http://127.0.0.1:43330"

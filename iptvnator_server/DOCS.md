@@ -25,3 +25,9 @@ nach der Gruppe: Gezeigt wird, was eindeutig für Kinder ist (Kinder, Kids,
 Zeichentrick, Cartoon, KiKA und ähnliche). Weitere Gruppen lassen sich mit
 `kids_groups` freigeben: je Eintrag ein Teil des Gruppennamens, zum Beispiel
 `DE | FAMILIE`. Danach die App neu starten.
+
+## Bewertungen
+
+Den MDBList-Schlüssel (`mdblist_key`, kostenlos auf mdblist.com unter
+Preferences → API Access) hier eintragen. Er gilt dann für alle verbundenen
+Geräte und muss am Fernseher nicht eingegeben werden.

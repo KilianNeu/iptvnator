@@ -1,3 +1,7 @@
+## 1.4.0
+
+- MDBList-Schlüssel in der Konfiguration eintragen statt am Fernseher
+
 ## 1.3.0
 
 - Deutsche Altersfreigabe (FSK) zu jedem Titel, mit eigenem TMDB-Schlüssel

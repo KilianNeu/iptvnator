@@ -130,3 +130,13 @@ test('kids titles follow the strictest German rating', async () => {
     await wait(900);
     assert.equal(tmdbAsked.length, before);
 });
+
+test('the key from the options needs no device to send one', async () => {
+    const other = spawn(process.execPath, [new URL('../iptvnator_server/ratings.mjs', import.meta.url).pathname], {
+        env: { ...process.env, RATINGS_PORT: '3197', RATINGS_DB: ':memory:', IPTVNATOR_ACCESS_TOKEN: 't', MDBLIST_KEY: ' k1 ' },
+    });
+    await wait(700);
+    const answer = await fetch('http://127.0.0.1:3197/ratings/status', { headers: { Authorization: 'Bearer t' } });
+    assert.equal((await answer.json()).hasKey, true);
+    other.kill();
+});

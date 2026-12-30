@@ -118,6 +118,8 @@ const sql = {
         ORDER BY p.position`),
 };
 const state = (key) => sql.get.get(key)?.value;
+/** Entered in the app's options: nobody has to type it with a remote. */
+if (env.MDBLIST_KEY?.trim()) sql.set.run('key', env.MDBLIST_KEY.trim());
 
 /** Set by a refusal; nothing is asked before. */
 let pausedUntil = 0;
