@@ -41,6 +41,10 @@ export const THEME_PRESETS = [
     { value: Theme.MonokaiTheme, id: 'monokai', mode: 'dark' },
     { value: Theme.EverforestTheme, id: 'everforest', mode: 'dark' },
     { value: Theme.KanagawaTheme, id: 'kanagawa', mode: 'dark' },
+    // Looks: these also arrange the menu and the start page (apps/web/src/_looks.scss).
+    { value: Theme.KinosaalTheme, id: 'kinosaal', mode: 'dark' },
+    { value: Theme.WohnzimmerTheme, id: 'wohnzimmer', mode: 'light' },
+    { value: Theme.NachtruheTheme, id: 'nachtruhe', mode: 'dark' },
 ] as const;
 
 export interface ThemePreset {

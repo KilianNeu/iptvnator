@@ -240,7 +240,7 @@ describe('SettingsComponent form', () => {
         );
     });
 
-    it('moves from System, the first theme option, to the first light preset', () => {
+    it('moves from System, the first theme option, to the first look', () => {
         setSettingsSection('appearance');
         fixture.detectChanges();
         const root = fixture.nativeElement as HTMLElement;
@@ -251,7 +251,7 @@ describe('SettingsComponent form', () => {
         );
         fixture.detectChanges();
 
-        expect(component.settingsForm.value.theme).toBe(Theme.LightTheme);
+        expect(component.settingsForm.value.theme).toBe(Theme.KinosaalTheme);
         expect(component.settingsForm.value.systemLightTheme).toBe(
             Theme.LightTheme
         );

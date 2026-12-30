@@ -123,6 +123,15 @@ importers:
       '@fontsource-variable/atkinson-hyperlegible-next':
         specifier: 5.3.1
         version: 5.3.1
+      '@fontsource-variable/figtree':
+        specifier: 6.0.1
+        version: 6.0.1
+      '@fontsource-variable/nunito':
+        specifier: 6.0.2
+        version: 6.0.2
+      '@fontsource-variable/outfit':
+        specifier: 6.0.1
+        version: 6.0.1
       '@ngrx/effects':
         specifier: 22.0.1
         version: 22.0.1(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.16.4))(@ngrx/store@22.0.1(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2)(zone.js@0.16.4))(rxjs@7.8.2))(rxjs@7.8.2)
@@ -2383,8 +2392,17 @@ packages:
   '@fontsource-variable/atkinson-hyperlegible-next@5.3.1':
     resolution: {integrity: sha512-5WrRLGrLfPmNgLWayN2e5PF7VUk6UE9D1FhQ0QVWZJ4vvCyet5+4n0egqBYTtituEr6JGl/L3DUk2Rd11sl3uA==}
 
+  '@fontsource-variable/figtree@6.0.1':
+    resolution: {integrity: sha512-F85BdAajd8zdEcFGm+98Po8N64bls9ME7SfFD+YJzi983zN0Kzps5r8oiQTqpq5hmOHMVIet4wKMUwpPVtzUiw==}
+
   '@fontsource-variable/inter@5.3.2':
     resolution: {integrity: sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A==}
+
+  '@fontsource-variable/nunito@6.0.2':
+    resolution: {integrity: sha512-eGfJQv5VPjITzOCZk2kENATPr6mPXC42j45jrOyruEbJHS1Mg4Z3zp4lDSqu8lav058qSW+EjQS5zkKqqd8oSA==}
+
+  '@fontsource-variable/outfit@6.0.1':
+    resolution: {integrity: sha512-uo9HQ8HgdLlCWJhcKh7O+YGFtN4NJ4WPCDXjJxuNdTd1WkaTcABAagokdaMVbwEufoC57bvpfCz2qKvqgVTIZQ==}
 
   '@fontsource/ibm-plex-mono@5.3.2':
     resolution: {integrity: sha512-FTiS2Eikv25AeMo5qslJhEAV4VWzREQE37VzgXCd3ekccNCGaegEhJdj+rPTvAIxNbshImF1GzOcLFQR9d6T/w==}
@@ -9963,7 +9981,6 @@ packages:
 
   shaka-player@5.3.9:
     resolution: {integrity: sha512-QPewSXHQ/S2iFgrD0CtauQ+BD4pJkl1TWd60/B1/Agexthx5BaPbd8e/6m84f0RWk4Y4BA28x2yB82NSZn03FA==}
-    engines: {node: '>=18'}
 
   shallow-clone@3.0.1:
     resolution: {integrity: sha512-/6KqX+GVUdqPuPPd2LxDDxzX6CAbjJehAAOKlNpqqUpAqPM6HeL8f+o3a+JsyGjn2lv0WY8UsTgUJjU9Ok55NA==}
@@ -13271,7 +13288,13 @@ snapshots:
 
   '@fontsource-variable/atkinson-hyperlegible-next@5.3.1': {}
 
+  '@fontsource-variable/figtree@6.0.1': {}
+
   '@fontsource-variable/inter@5.3.2': {}
+
+  '@fontsource-variable/nunito@6.0.2': {}
+
+  '@fontsource-variable/outfit@6.0.1': {}
 
   '@fontsource/ibm-plex-mono@5.3.2': {}
 

@@ -1,0 +1,602 @@
+// Looks: presets that arrange the menu and the start page, not just colour
+// them. Their palettes sit with the other presets (`_editor-themes.scss`);
+// this sheet holds font and layout. It is global on purpose: a look spans the
+// shell, its header and the dashboard, which are separate components.
+//
+// The arrangement needs a wide screen. Below that a look is a colour theme.
+// Selectors double a class where they have to outrank a component's own.
+
+$wide: 900px;
+
+@mixin look($id) {
+    html body[data-app-theme='#{$id}'] {
+        @content;
+    }
+}
+
+@mixin font($family) {
+    --app-font-family:
+        '#{$family} Variable', 'Inter Variable', system-ui, sans-serif;
+    font-family: var(--app-font-family);
+}
+
+// ── Shared pieces ──────────────────────────────────────────────────────────
+
+// Rounder controls and larger row titles, readable from the sofa.
+@mixin roomy($button-radius, $card-radius) {
+    lib-dashboard-hero .hero__button.hero__button {
+        height: 46px;
+        padding: 0 26px 0 20px;
+        border-radius: $button-radius;
+        font-size: 17px;
+    }
+
+    lib-dashboard-rail .rail__title.rail__title {
+        font-size: 22px;
+    }
+
+    lib-dashboard-rail,
+    lib-dashboard-rail-skeleton {
+        --rail-radius: #{$card-radius};
+    }
+
+    // A second frame around the cover would double the focus ring.
+    lib-dashboard-rail .rail__art.rail__art {
+        border: 0;
+    }
+}
+
+// Every link group becomes part of one flex container, so the menu can put
+// the source's Films, Series and Live TV beside Start.
+@mixin one-menu {
+    app-workspace-shell-rail-links,
+    .app-rail .rail-links,
+    .app-rail .rail-context-region.rail-context-region,
+    .app-rail .rail-footer.rail-footer {
+        display: contents;
+    }
+
+    .app-rail .rail-divider.rail-divider {
+        display: none;
+    }
+
+    .app-rail.app-rail .nav-item.nav-item {
+        flex: none;
+        order: 8;
+        transform: none;
+        animation: none;
+    }
+
+    @each $page,
+        $order
+            in (
+                '/workspace/dashboard': 1,
+                '/vod': 2,
+                '/series': 3,
+                '/live': 4,
+                '/itv': 4,
+                '/global-favorites': 5,
+                '/global-recent': 6
+            )
+    {
+        .app-rail.app-rail .nav-item.nav-item[href$='#{$page}'] {
+            order: $order;
+        }
+    }
+
+    .app-rail.app-rail .rail-shortcut.rail-shortcut {
+        order: 9;
+    }
+}
+
+// The menu across the top: the everyday pages by name, the rest as icons.
+@mixin top-menu {
+    @include one-menu;
+
+    .workspace-shell.workspace-shell {
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-rows: 72px minmax(0, 1fr) auto;
+    }
+
+    app-workspace-shell-rail.app-workspace-shell-rail,
+    .workspace-shell > app-workspace-shell-rail {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .workspace-shell > .workspace-body.workspace-body,
+    .workspace-shell > .workspace-now-playing.workspace-now-playing {
+        grid-column: 1 / -1;
+    }
+
+    .app-rail.app-rail {
+        flex-direction: row;
+        gap: 4px;
+        padding: 0 4px 0 28px;
+        border: 0;
+        overflow: visible;
+    }
+
+    @each $page
+        in (
+            '/workspace/dashboard',
+            '/vod',
+            '/series',
+            '/live',
+            '/itv',
+            '/global-favorites'
+        )
+    {
+        .app-rail.app-rail .nav-item.nav-item[href$='#{$page}'] {
+            width: auto;
+            padding: 0 16px;
+            font-size: 18px;
+            font-weight: 500;
+            white-space: nowrap;
+
+            mat-icon {
+                display: none;
+            }
+
+            &::after {
+                content: attr(data-label);
+            }
+        }
+    }
+
+    .app-rail.app-rail .nav-item.nav-item {
+        border-radius: 999px;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    .workspace-header.workspace-header {
+        justify-content: flex-end;
+        padding: 0 28px 0 8px;
+        border: 0;
+        background: transparent;
+    }
+
+    // Sources has its own icon in the menu.
+    .workspace-header .playlist-switcher.playlist-switcher,
+    .workspace-header .command-trigger.command-trigger,
+    .workspace-header .search-chip--scope:not(.search-chip--dismissible) {
+        display: none;
+    }
+
+    .workspace-header .search-field.search-field {
+        min-width: 120px;
+        max-width: 280px;
+        border-radius: 999px;
+    }
+
+    .workspace-body .workspace-content-frame.workspace-content-frame {
+        border-radius: 0;
+        box-shadow: none;
+
+        &::before {
+            content: none;
+        }
+    }
+}
+
+// ── Kinosaal: dark, the film's picture across the screen ───────────────────
+@include look('kinosaal') {
+    @include font('Outfit');
+    --app-cta-bg: #ff7f66;
+    --app-cta-fg: #2a0f12;
+    --app-cta-hover-bg: #ff9983;
+    --app-rating-color: #ffab98;
+}
+
+@media (min-width: $wide) {
+    @include look('kinosaal') {
+        @include top-menu;
+        @include roomy(999px, 14px);
+
+        .app-rail.app-rail .nav-item.nav-item:is(.active, .is-active) {
+            background: #fff3ee;
+            color: #170f1c;
+
+            mat-icon {
+                color: inherit;
+            }
+        }
+
+        lib-dashboard-hero .hero.hero {
+            --hero-text-width: min(600px, 52%);
+            min-height: calc(clamp(350px, 50vh, 620px) + var(--hero-tail));
+        }
+
+        lib-dashboard-hero .hero__content.hero__content {
+            padding: 32px 0 30px;
+            gap: 14px;
+        }
+
+        lib-dashboard-hero .hero__title.hero__title {
+            font-size: clamp(40px, 4.6vw, 64px);
+            letter-spacing: -0.02em;
+        }
+
+        lib-dashboard-hero .hero__description.hero__description {
+            font-size: 18px;
+        }
+
+        // The menu's colour runs into the picture instead of cutting it.
+        lib-dashboard-hero .hero__scrim.hero__scrim {
+            background:
+                linear-gradient(180deg, var(--hero-scrim), transparent 110px),
+                linear-gradient(
+                    90deg,
+                    color-mix(in srgb, var(--hero-scrim) 94%, transparent) 0%,
+                    color-mix(in srgb, var(--hero-scrim) 84%, transparent)
+                        calc(var(--hero-text-edge) * 0.8),
+                    transparent calc(var(--hero-text-edge) + 22%)
+                ),
+                linear-gradient(
+                    180deg,
+                    transparent calc(100% - var(--hero-tail) - 170px),
+                    color-mix(in srgb, var(--hero-scrim) 78%, transparent)
+                        calc(100% - var(--hero-tail)),
+                    var(--hero-scrim) calc(100% - var(--hero-tail) * 0.5)
+                );
+        }
+    }
+}
+
+// ── Wohnzimmer: light, round, the menu written out at the side ─────────────
+@include look('wohnzimmer') {
+    @include font('Nunito');
+    --app-cta-bg: #24453c;
+    --app-cta-fg: #ffffff;
+    --app-cta-hover-bg: #1c372f;
+}
+
+@media (min-width: $wide) {
+    @include look('wohnzimmer') {
+        @include one-menu;
+        @include roomy(16px, 20px);
+
+        .workspace-shell.workspace-shell {
+            grid-template-columns: 244px minmax(0, 1fr);
+            grid-template-rows: 64px minmax(0, 1fr) auto;
+        }
+
+        .app-rail.app-rail {
+            align-items: stretch;
+            gap: 4px;
+            padding: 14px 10px;
+            border: 0;
+        }
+
+        .app-rail.app-rail .nav-item.nav-item {
+            justify-content: flex-start;
+            gap: 12px;
+            box-sizing: border-box;
+            width: 100%;
+            height: 46px;
+            padding: 0 12px;
+            border-radius: 16px;
+            font-size: 16px;
+            font-weight: 700;
+            text-align: left;
+            color: var(--app-heading-color);
+
+            mat-icon {
+                flex: none;
+                width: 24px;
+                height: 24px;
+                font-size: 24px;
+            }
+
+            &[data-label]::after {
+                content: attr(data-label);
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            &:is(.active, .is-active) {
+                background: var(--app-selection-color);
+                box-shadow: none;
+                color: var(--app-selection-on-color);
+
+                mat-icon {
+                    color: inherit;
+                }
+            }
+        }
+
+        .workspace-header.workspace-header {
+            padding: 0 24px 0 8px;
+            border: 0;
+        }
+
+        .workspace-header
+            :is(.playlist-switcher, .search-field):is(
+                .playlist-switcher,
+                .search-field
+            ) {
+            border-radius: 16px;
+        }
+
+        .workspace-body .workspace-content-frame.workspace-content-frame {
+            --workspace-content-radius: 30px;
+            margin: 0 16px 16px 0;
+            border-radius: 30px;
+            box-shadow: none;
+
+            // All four corners painted in the body colour: a clip on the
+            // scroller would cost a mask layer (see the shell's stylesheet).
+            &::before {
+                right: 0;
+                bottom: 0;
+                width: auto;
+                height: auto;
+                border-radius: 30px;
+                box-shadow: 0 0 0 30px var(--app-rail-bg);
+            }
+        }
+
+        .rails-page__greeting.rails-page__greeting {
+            display: block;
+            margin: 0 0 -12px;
+            font-size: 34px;
+            font-weight: 700;
+            line-height: 1.1;
+            color: var(--app-heading-color);
+        }
+
+        // The featured film is a card with its own label.
+        lib-dashboard-hero .hero.hero {
+            --hero-tail: 0px;
+            --hero-inset: 0px;
+            min-height: 330px;
+            margin: 0;
+            border-radius: 28px;
+        }
+
+        lib-dashboard-hero .hero__scrim.hero__scrim {
+            background: none;
+        }
+
+        lib-dashboard-hero .hero__content.hero__content {
+            align-self: end;
+            width: min(370px, calc(100% - 36px));
+            max-width: none;
+            margin: 18px;
+            padding: 20px 24px 22px;
+            gap: 10px;
+            border-radius: 22px;
+            background: var(--app-content-bg);
+        }
+
+        lib-dashboard-hero .hero__title.hero__title {
+            font-size: 30px;
+        }
+
+        lib-dashboard-hero .hero__controls.hero__controls {
+            right: 18px;
+            bottom: 18px;
+            background: var(--app-content-bg);
+        }
+
+        // What is on right now stands beside it.
+        .rails-page:has(
+                > lib-dashboard-rail
+                    > :is(
+                        [data-test-id='dashboard-live-favorites-rail'],
+                        [data-test-id='dashboard-recent-live-rail']
+                    )
+            ):has(.hero) {
+            display: grid;
+            grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+            grid-auto-flow: dense;
+            align-items: start;
+
+            > * {
+                grid-column: 1 / -1;
+            }
+
+            > lib-dashboard-hero > .hero {
+                grid-column: 1;
+                align-self: stretch;
+            }
+        }
+
+        .rails-page:has(.hero)
+            > lib-dashboard-rail:has(
+                > [data-test-id='dashboard-live-favorites-rail']
+            ),
+        .rails-page:has(.hero):not(
+                :has(
+                    > lib-dashboard-rail
+                        > [data-test-id='dashboard-live-favorites-rail']
+                )
+            )
+            > lib-dashboard-rail:has(
+                > [data-test-id='dashboard-recent-live-rail']
+            ) {
+            grid-column: 2;
+            align-self: stretch;
+            box-sizing: border-box;
+            padding: 20px;
+            border-radius: 28px;
+            background: var(--app-card-hover-bg);
+
+            .rail__header .rail__see-all,
+            .rail__card.rail__card:nth-child(n + 4) {
+                display: none;
+            }
+
+            .rail__track.rail__track {
+                flex-direction: column;
+                gap: 8px;
+                overflow: visible;
+                scroll-snap-type: none;
+            }
+
+            .rail__card.rail__card {
+                flex: none;
+                width: 100%;
+                max-width: none;
+            }
+        }
+    }
+}
+
+// ── Nachtruhe: black, one film in the middle ───────────────────────────────
+@include look('nachtruhe') {
+    @include font('Figtree');
+    --app-cta-bg: #7df0c0;
+    --app-cta-fg: #04211a;
+    --app-cta-hover-bg: #a5f5d4;
+}
+
+@media (min-width: $wide) {
+    @include look('nachtruhe') {
+        @include top-menu;
+        @include roomy(999px, 10px);
+
+        .app-rail.app-rail .nav-item.nav-item {
+            color: var(--app-muted-color);
+
+            &:is(.active, .is-active) {
+                font-weight: 600;
+                color: #fff;
+
+                mat-icon {
+                    color: var(--app-selection-color);
+                }
+            }
+        }
+
+        lib-dashboard-hero .hero.hero {
+            --hero-tail: 0px;
+            --film-width: min(600px, 47vw);
+            --film-height: calc(var(--film-width) * 9 / 16);
+            min-height: 0;
+            padding-top: calc(var(--film-height) + 48px);
+            // The rotation controls stand under the buttons.
+            padding-bottom: 34px;
+            margin-bottom: -12px;
+        }
+
+        lib-dashboard-hero .hero__scrim.hero__scrim {
+            display: none;
+        }
+
+        // The films stand side by side; the shown one in the middle, lit in
+        // its own colour, with its neighbours dimmed at the edges.
+        lib-dashboard-hero .hero__backdrop.hero__backdrop {
+            inset: 28px auto auto 50%;
+            width: var(--film-width);
+            height: var(--film-height);
+            margin-left: calc(var(--film-width) / -2);
+            border-radius: 14px;
+            overflow: hidden;
+            visibility: hidden;
+        }
+
+        lib-dashboard-hero .hero__backdrop--active.hero__backdrop--active {
+            visibility: visible;
+            box-shadow: 0 0 90px hsl(var(--hero-hue, 160) 60% 45% / 0.42);
+        }
+
+        lib-dashboard-hero
+            :is(
+                .hero__backdrop:has(+ .hero__backdrop--active),
+                .hero__backdrop--active + .hero__backdrop,
+                .hero__backdrop--active:first-child
+                    ~ .hero__backdrop:nth-last-child(2),
+                .hero__stage:has(> .hero__backdrop--active:nth-last-child(2))
+                    > .hero__backdrop:first-child:not(.hero__backdrop--active)
+            ) {
+            visibility: visible;
+            opacity: 0.42;
+        }
+
+        // Before the shown film: to its left. The last one stands there too
+        // while the first is shown (the scrim is the stage's last child).
+        lib-dashboard-hero
+            :is(
+                .hero__backdrop.hero__backdrop:has(+ .hero__backdrop--active),
+                .hero__backdrop--active:first-child
+                    ~ .hero__backdrop.hero__backdrop:nth-last-child(2)
+            ) {
+            transform: translateX(calc(-100% - 6px)) scale(0.72);
+            transform-origin: right center;
+        }
+
+        lib-dashboard-hero
+            :is(
+                .hero__backdrop--active + .hero__backdrop.hero__backdrop,
+                .hero__stage:has(> .hero__backdrop--active:nth-last-child(2))
+                    > .hero__backdrop.hero__backdrop:first-child:not(
+                        .hero__backdrop--active
+                    )
+            ) {
+            transform: translateX(calc(100% + 6px)) scale(0.72);
+            transform-origin: left center;
+        }
+
+        lib-dashboard-hero
+            .hero__backdrop
+            .hero__backdrop-image.hero__backdrop-image {
+            transform: none;
+        }
+
+        // Without its own upright picture the blurred poster is shown whole.
+        lib-dashboard-hero
+            .hero__backdrop--poster.hero__backdrop--poster:not(
+                :has(.hero__backdrop-keyart)
+            )
+            .hero__backdrop-image.hero__backdrop-image {
+            object-fit: contain;
+            filter: none;
+        }
+
+        // A poster stands upright and sharp in the middle of its frame.
+        lib-dashboard-hero
+            .hero__backdrop--poster.hero__backdrop--poster
+            .hero__backdrop-keyart {
+            inset: 0;
+            width: 100%;
+            object-fit: contain;
+            -webkit-mask-image: none;
+            mask-image: none;
+        }
+
+        lib-dashboard-hero .hero__content.hero__content {
+            align-items: center;
+            width: min(760px, 80%);
+            max-width: none;
+            margin: 0 auto;
+            padding: 0;
+            gap: 10px;
+            text-align: center;
+        }
+
+        lib-dashboard-hero .hero__content :is(.hero__meta, .hero__actions) {
+            justify-content: center;
+        }
+
+        lib-dashboard-hero .hero__title.hero__title {
+            font-size: 40px;
+            font-weight: 400;
+            letter-spacing: 0;
+        }
+
+        lib-dashboard-hero .hero__description.hero__description {
+            -webkit-line-clamp: 1;
+        }
+
+        lib-dashboard-hero .hero__controls.hero__controls {
+            right: 50%;
+            bottom: 0;
+            transform: translateX(50%);
+            background: transparent;
+        }
+    }
+}

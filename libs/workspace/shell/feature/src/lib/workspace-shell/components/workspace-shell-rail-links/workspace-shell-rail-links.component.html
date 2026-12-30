@@ -10,6 +10,7 @@
             [matTooltipPosition]="'right'"
             (click)="railTooltip.hide(0)"
             [attr.aria-label]="link.tooltip"
+            [attr.data-label]="shortLabel(link)"
             [attr.aria-current]="isActive(link) ? 'page' : null"
             [class.active]="activeClass() === 'active' && isActive(link)"
             [class.is-active]="activeClass() === 'is-active' && isActive(link)"

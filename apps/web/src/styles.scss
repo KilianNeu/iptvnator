@@ -5,6 +5,7 @@
 @use '../../../libs/ui/styles/scales';
 @use './settings-theme';
 @use './cover-size';
+@use './looks';
 @use '../../../libs/ui/styles/breakpoints' as bp;
 
 // ─── Tailwind CSS ─────────────────────────────────────────────────────────────
@@ -58,6 +59,10 @@
 // JetBrains Mono stops at 500: its 600/700 faces would add more than the
 // initial-bytes ratchet allows, so monospace text stays at 400/500.
 @import '@fontsource-variable/inter/index.css';
+// One family per look (`_looks.scss`); fetched only while it is on screen.
+@import '@fontsource-variable/figtree/index.css';
+@import '@fontsource-variable/nunito/index.css';
+@import '@fontsource-variable/outfit/index.css';
 @import '@fontsource/jetbrains-mono/400.css';
 @import '@fontsource/jetbrains-mono/500.css';
 

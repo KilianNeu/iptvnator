@@ -2527,7 +2527,11 @@ grid (three on narrow settings containers) under Light, Dark and Special
 headings; Special holds Black OLED and High Contrast. While System is selected,
 two menus below the group choose the preset for a light device and for a dark
 one, each listing only presets of that mode in the picker's order. These
-choices are stored as `systemLightTheme` and `systemDarkTheme`.
+choices are stored as `systemLightTheme` and `systemDarkTheme`. Above Light sits the
+Looks group (Kinosaal, Wohnzimmer, Nachtruhe): ordinary presets whose font,
+menu and start-page layout live in `apps/web/src/_looks.scss`, from 900px width
+up. The two System menus leave them out. `tv-shell/tests/tv-looks.mjs` covers
+them with the D-pad.
 `normalizeSystemTheme()` falls back to Light or Dark for a missing value or one
 of the other mode. Selection previews immediately, Save persists it, and
 Discard restores the saved choice and its System listener when needed. The pair

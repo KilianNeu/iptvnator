@@ -15,6 +15,8 @@
             (pasteSubmitted)="onPaste($event)"
         />
     } @else {
+        <!-- Only the look "Wohnzimmer" shows it (apps/web/src/_looks.scss). -->
+        <p class="rails-page__greeting" aria-hidden="true">{{ greeting() }}</p>
         <!-- Hero: rotating cinematic banner. Renders its own skeleton while
              the first history load runs, and nothing when there is nothing
              to feature. Each block below renders as soon as ITS data is

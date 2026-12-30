@@ -23,4 +23,7 @@ export enum Theme {
     TokyoNightStormTheme = 'TOKYO_NIGHT_STORM_THEME',
     EverforestTheme = 'EVERFOREST_THEME',
     KanagawaTheme = 'KANAGAWA_THEME',
+    KinosaalTheme = 'KINOSAAL_THEME',
+    WohnzimmerTheme = 'WOHNZIMMER_THEME',
+    NachtruheTheme = 'NACHTRUHE_THEME',
 }

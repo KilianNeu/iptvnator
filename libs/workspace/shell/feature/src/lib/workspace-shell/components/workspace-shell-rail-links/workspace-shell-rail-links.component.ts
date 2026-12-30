@@ -16,6 +16,22 @@ import {
     PortalRailLink,
     PortalRailSection,
 } from '@iptvnator/portal/shared/util';
+import { TranslateService } from '@ngx-translate/core';
+
+/** One-word names for looks that write the menu out (apps/web/src/_looks.scss). */
+const SHORT_LABEL_KEYS: Readonly<Record<string, string>> = {
+    sources: 'WORKSPACE.SHELL.RAIL_SOURCES',
+    'global-favorites': 'WORKSPACE.SHELL.RAIL_GLOBAL_FAVORITES',
+    'global-recent': 'WORKSPACE.SHELL.RAIL_GLOBAL_RECENT',
+    vod: 'WORKSPACE.SHELL.RAIL_MOVIES',
+    series: 'WORKSPACE.SHELL.RAIL_SERIES',
+    live: 'WORKSPACE.SHELL.RAIL_LIVE',
+    itv: 'WORKSPACE.SHELL.RAIL_LIVE',
+    radio: 'WORKSPACE.SHELL.RAIL_RADIO',
+    'recently-added': 'WORKSPACE.SHELL.RAIL_RECENTLY_ADDED',
+    search: 'WORKSPACE.SHELL.RAIL_SEARCH',
+    downloads: 'WORKSPACE.SHELL.RAIL_DOWNLOADS',
+};
 
 @Component({
     selector: 'app-workspace-shell-rail-links',
@@ -26,6 +42,7 @@ import {
 })
 export class WorkspaceShellRailLinksComponent {
     private readonly router = inject(Router);
+    private readonly translate = inject(TranslateService);
 
     readonly links = input<PortalRailLink[]>([]);
     /** Translated name; the rail shows several link groups side by side. */
@@ -44,6 +61,13 @@ export class WorkspaceShellRailLinksComponent {
         }
 
         return link.icon;
+    }
+
+    shortLabel(link: PortalRailLink): string {
+        const page = link.path.join('/').split('/').pop() ?? '';
+        if (page === 'dashboard') return 'Start';
+        const key = SHORT_LABEL_KEYS[page];
+        return key ? this.translate.instant(key) : link.tooltip;
     }
 
     isActive(link: PortalRailLink): boolean {

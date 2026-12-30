@@ -67,6 +67,7 @@
                     'PROFILES.SWITCHER.BUTTON'
                         | translate: { name: current.name }
                 "
+                [attr.data-label]="current.name"
                 data-test-id="rail-profile-switcher"
             >
                 <span
@@ -117,6 +118,7 @@
             [matTooltip]="'WORKSPACE.SHELL.RAIL_SETTINGS' | translate"
             [matTooltipPosition]="'right'"
             [attr.aria-label]="'WORKSPACE.SHELL.OPEN_SETTINGS' | translate"
+            [attr.data-label]="'WORKSPACE.SHELL.RAIL_SETTINGS' | translate"
         >
             <mat-icon aria-hidden="true">settings</mat-icon>
         </a>

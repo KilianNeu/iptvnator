@@ -39,6 +39,9 @@ import { markSectionForCheckOnFormEvents } from './settings-section-form-render'
 import { FieldComponent } from '@iptvnator/ui/components/form-field';
 
 /** Utility presets listed after the colour schemes. */
+/** Presets that also arrange the menu and the start page. */
+const LOOK_PRESETS: readonly string[] = ['kinosaal', 'wohnzimmer', 'nachtruhe'];
+
 const SPECIAL_THEME_PRESETS: readonly string[] = [
     'black-oled',
     'high-contrast',
@@ -83,17 +86,25 @@ export class SettingsAppearanceSectionComponent {
         this.themeOptions().find((option) => !option.presetId)
     );
 
-    /** Presets grouped as the picker shows them: light, dark, special. */
+    /** Presets grouped as the picker shows them: looks, light, dark, special. */
     readonly themeGroups = computed(() => {
         const presets = this.themeOptions().filter((option) => option.presetId);
         const special = (option: ThemeOption) =>
             SPECIAL_THEME_PRESETS.includes(option.presetId ?? '');
+        const look = (option: ThemeOption) =>
+            LOOK_PRESETS.includes(option.presetId ?? '');
         return [
+            {
+                id: 'looks',
+                labelKey: 'THEMES.GROUP_LOOKS',
+                options: presets.filter(look),
+            },
             {
                 id: 'light',
                 labelKey: 'THEMES.GROUP_LIGHT',
                 options: presets.filter(
-                    (option) => presetMode(option.presetId) === 'light'
+                    (option) =>
+                        presetMode(option.presetId) === 'light' && !look(option)
                 ),
             },
             {
@@ -102,7 +113,8 @@ export class SettingsAppearanceSectionComponent {
                 options: presets.filter(
                     (option) =>
                         presetMode(option.presetId) === 'dark' &&
-                        !special(option)
+                        !special(option) &&
+                        !look(option)
                 ),
             },
             {
@@ -122,9 +134,14 @@ export class SettingsAppearanceSectionComponent {
                 mode === 'dark'
                     ? 'THEMES.SYSTEM_DARK_PAIR'
                     : 'THEMES.SYSTEM_LIGHT_PAIR',
-            // In the picker's order: the special presets come last.
+            // In the picker's order, special presets last. A look rearranges
+            // the app, so it is chosen, never switched by the device.
             options: ([] as ThemeOption[])
-                .concat(...this.themeGroups().map((group) => group.options))
+                .concat(
+                    ...this.themeGroups()
+                        .filter((group) => group.id !== 'looks')
+                        .map((group) => group.options)
+                )
                 .filter((option) => presetMode(option.presetId) === mode),
         }))
     );

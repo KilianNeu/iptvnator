@@ -33,6 +33,9 @@ describe('theme presets', () => {
             TokyoNightStormTheme: 'TOKYO_NIGHT_STORM_THEME',
             EverforestTheme: 'EVERFOREST_THEME',
             KanagawaTheme: 'KANAGAWA_THEME',
+            KinosaalTheme: 'KINOSAAL_THEME',
+            WohnzimmerTheme: 'WOHNZIMMER_THEME',
+            NachtruheTheme: 'NACHTRUHE_THEME',
         });
     });
 
@@ -66,6 +69,9 @@ describe('theme presets', () => {
                 ['MONOKAI_THEME', 'monokai', 'dark'],
                 ['EVERFOREST_THEME', 'everforest', 'dark'],
                 ['KANAGAWA_THEME', 'kanagawa', 'dark'],
+                ['KINOSAAL_THEME', 'kinosaal', 'dark'],
+                ['WOHNZIMMER_THEME', 'wohnzimmer', 'light'],
+                ['NACHTRUHE_THEME', 'nachtruhe', 'dark'],
             ].map(([value, id, mode]) => ({ value, id, mode })),
         ]);
     });

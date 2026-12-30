@@ -852,6 +852,21 @@
         header: { left: ['rail'], down: ['page', 'panel'] },
     };
 
+    // Some looks draw the rail as a menu bar across the top, beside the header.
+    var TOP_MENU_EXITS = {
+        rail: { right: ['header'], down: ['page', 'panel'] },
+        panel: { right: ['page'], up: ['rail', 'header'] },
+        page: { left: ['panel'], up: ['rail', 'header'] },
+        header: { left: ['rail'], down: ['page', 'panel'] },
+    };
+
+    function regionExits() {
+        var rail = document.querySelector('.app-rail');
+        return rail && rail.offsetWidth > rail.offsetHeight
+            ? TOP_MENU_EXITS
+            : REGION_EXITS;
+    }
+
     function regionOf(el) {
         if (!el || !el.closest) return '';
         if (el.closest('main')) return 'page';
@@ -893,7 +908,7 @@
             // More of this region below or above the fold: scroll first.
             if (canScrollFurther(from, dir)) return null;
         }
-        var exits = (REGION_EXITS[home] || {})[dir] || [];
+        var exits = (regionExits()[home] || {})[dir] || [];
         for (var i = 0; i < exits.length; i++) {
             if (target === exits[i]) return next;
             var entry =

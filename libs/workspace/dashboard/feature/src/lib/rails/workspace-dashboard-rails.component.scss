@@ -35,6 +35,10 @@
     }
 }
 
+.rails-page__greeting {
+    display: none;
+}
+
 .rails-page--empty {
     flex: 1;
     max-width: none;

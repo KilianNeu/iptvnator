@@ -55,6 +55,7 @@ import {
     resolveSourceExpiryBadge,
 } from '@iptvnator/workspace/dashboard/data-access';
 import { createDashboardRailSkeletons } from './dashboard-rail-skeletons';
+import { greetingAt } from './dashboard-greeting';
 import { createContinueWatchingPosters } from './dashboard-continue-watching-posters';
 import {
     connectDashboardTmdbRails,
@@ -289,6 +290,12 @@ export class WorkspaceDashboardRailsComponent {
             .map((item) => this.toRecentlyAddedCard(item))
     );
 
+    readonly greeting = computed(() =>
+        greetingAt(
+            new Date().getHours(),
+            this.settingsStore.language() === 'de'
+        )
+    );
     readonly housePicksLabel = computed(() =>
         this.settingsStore.language() === 'de' ? 'Für dich' : 'For you'
     );
