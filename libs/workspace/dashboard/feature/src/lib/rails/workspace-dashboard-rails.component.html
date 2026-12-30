@@ -46,6 +46,17 @@
             />
         }
 
+        <!-- Favorite series with episodes added since the last visit -->
+        @if (newEpisodeCards().length > 0) {
+            <lib-dashboard-rail
+                [label]="newEpisodesLabel()"
+                [items]="newEpisodeCards()"
+                [totalCount]="newEpisodeCards().length"
+                [testId]="'dashboard-new-episodes-rail'"
+                [reserveMetaLine]="true"
+            />
+        }
+
         <!-- Suggestions kept on the home server (TV shell of this fork) -->
         @if (housePickCards().length > 0) {
             <lib-dashboard-rail

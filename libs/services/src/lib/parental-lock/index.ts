@@ -1,4 +1,5 @@
 export * from './parental-lock-idle-timer';
+export * from './parental-lock-kids-groups';
 export * from './parental-lock-prompt.token';
 export * from './parental-lock-session-owners';
 export * from './parental-lock-lock-store.service';

@@ -1587,9 +1587,17 @@
         return true;
     };
 
+    var backgroundAt = 0;
     api.setForeground = function (on) {
         foreground = !!on;
-        if (foreground) return;
+        if (foreground) {
+            // How long another app (an external player) was on top.
+            var awayMs = backgroundAt ? Date.now() - backgroundAt : 0;
+            backgroundAt = 0;
+            window.dispatchEvent(new CustomEvent('iptvnator:foreground', { detail: { awayMs: awayMs } }));
+            return;
+        }
+        backgroundAt = Date.now();
         document.querySelectorAll('video,audio').forEach(function (media) { media.pause(); });
         // Unload cross-origin trailers immediately, before the dialog's closing animation.
         document.querySelectorAll('app-trailer-dialog iframe').forEach(function (frame) { frame.removeAttribute('src'); });

@@ -433,6 +433,15 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         if (this.parentalLock.withholdsEverything?.()) {
             return ALL_CATEGORIES_WITHHELD;
         }
+        if (this.parentalLock.kidsOnly?.()) {
+            return new Set(
+                this.channelListSignal()
+                    .map((channel) => channel.group?.title ?? '')
+                    .filter((title) =>
+                        this.parentalLock.isM3uGroupLocked(playlistId, title)
+                    )
+            );
+        }
         return new Set(this.parentalLock.lockedGroupTitles(playlistId));
     });
     /**

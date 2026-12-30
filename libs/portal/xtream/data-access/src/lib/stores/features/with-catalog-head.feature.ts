@@ -27,6 +27,7 @@ export function withCatalogHead() {
                         | 'categorySearchTerm'
                         | 'contentSortMode'
                         | 'genreFilter'
+                        | 'yearFilter'
                         | 'minRating'
                         | 'savedCatalogScrolls'
                         | 'selectedCategoryId'
@@ -57,6 +58,7 @@ export function withCatalogHead() {
                         sortMode: store.contentSortMode(),
                         minRating: store.minRating(),
                         genre: store.genreFilter(),
+                        year: store.yearFilter(),
                         watchStateFilter: store.watchStateFilter(),
                     };
                     const showsWholeList =
@@ -65,6 +67,7 @@ export function withCatalogHead() {
                         selection.sortMode === 'date-desc' &&
                         !((selection.minRating ?? 0) > 0) &&
                         selection.genre === null &&
+                        selection.year === null &&
                         selection.watchStateFilter === null;
                     if (
                         !showsWholeList ||

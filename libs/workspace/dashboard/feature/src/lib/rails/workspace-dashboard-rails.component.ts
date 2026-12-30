@@ -34,7 +34,7 @@ import {
 } from '@iptvnator/workspace/shell/util';
 import { DialogService } from '@iptvnator/ui/components';
 import { PlaylistActions } from '@iptvnator/m3u-state';
-import { SettingsStore } from '@iptvnator/services';
+import { ParentalLockService, SettingsStore } from '@iptvnator/services';
 import { PlaylistDeleteActionService } from '@iptvnator/services/playlist-delete-action';
 import { injectTranslationTick } from '@iptvnator/services/translation-tick';
 import {
@@ -48,6 +48,7 @@ import {
     DashboardTrendingItem,
     DashboardTrendingService,
     HousePicksService,
+    NewEpisodesService,
     GlobalRecentItem,
     getRecentLivePlaylistNavigation,
     getTitleMatchNavigation,
@@ -141,6 +142,8 @@ export class WorkspaceDashboardRailsComponent {
     private readonly settingsStore = inject(SettingsStore);
     private readonly sourceExpiry = inject(DashboardSourceExpiryService);
     private readonly housePicks = inject(HousePicksService);
+    private readonly newEpisodes = inject(NewEpisodesService);
+    private readonly parentalLock = inject(ParentalLockService);
     readonly trendingService = inject(DashboardTrendingService);
     readonly recommendationsService = inject(DashboardRecommendationsService);
 
@@ -289,29 +292,49 @@ export class WorkspaceDashboardRailsComponent {
     readonly housePicksLabel = computed(() =>
         this.settingsStore.language() === 'de' ? 'Für dich' : 'For you'
     );
+    readonly newEpisodesLabel = computed(() =>
+        this.settingsStore.language() === 'de' ? 'Neue Folgen' : 'New episodes'
+    );
+    readonly newEpisodeCards = computed<DashboardRailCard[]>(() => {
+        this.languageTick();
+        const german = this.settingsStore.language() === 'de';
+        return this.newEpisodes.items().map(({ series, count }) => ({
+            ...this.toFavoriteCard(series),
+            id: `new-${series.id}-${series.playlist_id}`,
+            subtitle: german
+                ? `${count} neue ${count === 1 ? 'Folge' : 'Folgen'}`
+                : `${count} new ${count === 1 ? 'episode' : 'episodes'}`,
+        }));
+    });
+    /** Made for the grown-ups: a kids profile does not get them. */
     readonly housePickCards = computed<DashboardRailCard[]>(() =>
-        this.housePicks.items().map((pick) => {
-            const type = pick.mediaType === 'movie' ? 'movie' : 'series';
-            return {
-                id: `pick-${type}-${pick.tmdbId}`,
-                title: pick.title,
-                subtitle: [pick.score ? `${pick.score} %` : null, pick.reason]
-                    .filter(Boolean)
-                    .join(' · '),
-                imageUrl: pick.poster || undefined,
-                icon: type === 'movie' ? 'movie' : 'video_library',
-                contentType: type,
-                ...getTitleMatchNavigation({
-                    queryTitle: pick.title,
-                    playlistId: pick.playlistId,
-                    playlistName: '',
-                    categoryId: pick.categoryId,
-                    xtreamId: pick.xtreamId,
-                    type,
-                    trailingYear: null,
-                }),
-            };
-        })
+        (this.parentalLock.forced() ? [] : this.housePicks.items()).map(
+            (pick) => {
+                const type = pick.mediaType === 'movie' ? 'movie' : 'series';
+                return {
+                    id: `pick-${type}-${pick.tmdbId}`,
+                    title: pick.title,
+                    subtitle: [
+                        pick.score ? `${pick.score} %` : null,
+                        pick.reason,
+                    ]
+                        .filter(Boolean)
+                        .join(' · '),
+                    imageUrl: pick.poster || undefined,
+                    icon: type === 'movie' ? 'movie' : 'video_library',
+                    contentType: type,
+                    ...getTitleMatchNavigation({
+                        queryTitle: pick.title,
+                        playlistId: pick.playlistId,
+                        playlistName: '',
+                        categoryId: pick.categoryId,
+                        xtreamId: pick.xtreamId,
+                        type,
+                        trailingYear: null,
+                    }),
+                };
+            }
+        )
     );
 
     readonly trendingCards = computed<DashboardRailCard[]>(() => {
@@ -391,6 +414,7 @@ export class WorkspaceDashboardRailsComponent {
 
     constructor() {
         void this.housePicks.load();
+        this.newEpisodes.refresh();
         // Re-entering the dashboard should pick up any DB-backed recent/favorite
         // changes made while viewing details, including newly backfilled
         // backdrops that do not change recency ordering.

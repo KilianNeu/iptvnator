@@ -1,6 +1,7 @@
 import { InjectionToken, Signal } from '@angular/core';
 import { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import type { CatalogGenreFacet, CatalogGenreKey } from './catalog-genres';
+import type { CatalogYearKey } from './catalog-years';
 import type {
     PortalWatchState,
     PortalWatchStateFilter,
@@ -143,6 +144,9 @@ export interface PortalCatalogFacade<
     readonly genreFacets?: Signal<readonly CatalogGenreFacet[]>;
     readonly genreFilter?: Signal<CatalogGenreKey | null>;
     setGenreFilter?(genre: CatalogGenreKey | null): void;
+    /** Optional release-year filter (Xtream movies/series). */
+    readonly yearFilter?: Signal<CatalogYearKey | null>;
+    setYearFilter?(year: CatalogYearKey | null): void;
     /** Optional Movies-only watch status filter. Null selects every movie. */
     readonly supportsWatchStateFilter?: boolean;
     readonly watchStateFilter?: Signal<PortalWatchStateFilter>;

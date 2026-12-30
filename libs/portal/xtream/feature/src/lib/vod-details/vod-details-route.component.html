@@ -366,6 +366,13 @@
         <ng-container detail-player [ngTemplateOutlet]="inlinePlayer" />
 
         <div detail-extras>
+            <app-film-verdict
+                [tmdbId]="ratingsId()"
+                [filmTitle]="selectedVodInfo()?.name ?? ''"
+                [started]="filmStarted()"
+                [watched]="isWatched()"
+                [playing]="!!inlinePlayback()"
+            />
             <app-cast-crew-row
                 [cast]="hero.castMembers()"
                 [directors]="hero.directorMembers()"

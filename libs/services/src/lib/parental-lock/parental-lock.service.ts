@@ -15,6 +15,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { RuntimeCapabilitiesService } from '../runtime-capabilities.service';
 import { SettingsStore } from '../settings-store.service';
+import { ParentalLockKidsGroups } from './parental-lock-kids-groups';
 import { ParentalLockIdleTimer } from './parental-lock-idle-timer';
 import { ParentalLockLockStore } from './parental-lock-lock-store.service';
 import type { LockListEdit } from './parental-lock-store.util';
@@ -125,6 +126,12 @@ export class ParentalLockService {
     readonly unlocked = computed(() => this.enabled() && this.unlockedState());
     /** Locked categories must currently be withheld. */
     readonly active = computed(() => this.enabled() && !this.unlockedState());
+    /** Which groups a kids profile sees while {@link kidsOnly}. */
+    readonly kids = new ParentalLockKidsGroups();
+    /** A kids profile of the TV shell: only children's groups are shown. */
+    readonly kidsOnly = computed(
+        () => this.forcedState() && this.active() && '__tvShell' in globalThis
+    );
     /** A PIN exists; enabling is only possible once this is true. */
     readonly hasPin = computed(() => this.pinHash() !== null);
     /** The lock store is read and trustworthy; backups must not run without it. */
@@ -147,6 +154,7 @@ export class ParentalLockService {
     readonly version = computed(
         () =>
             this.versionState() +
+            this.kids.revision() +
             this.locks.revision() +
             this.workerSync.changes()
     );
@@ -423,6 +431,12 @@ export class ParentalLockService {
         return (
             this.active() &&
             (this.withholdsEverything() ||
+                (this.kidsOnly() &&
+                    !this.kids.allowsXtream(
+                        playlistId,
+                        categoryType,
+                        xtreamId
+                    )) ||
                 this.lockedXtreamIds(playlistId, categoryType).includes(
                     xtreamId
                 ))
@@ -437,7 +451,8 @@ export class ParentalLockService {
         if (!this.active()) return false;
         // Fail-closed mode withholds rows without a genre too: "unknown
         // genre" is not "no locked genre" while the locks are unknown.
-        if (this.withholdsEverything()) return true;
+        // Stalker names its genres elsewhere: a kids profile sees none of them.
+        if (this.withholdsEverything() || this.kidsOnly()) return true;
         if (categoryId === null || categoryId === undefined) return false;
         return this.lockedStalkerIds(playlistId, categoryType).includes(
             String(categoryId)
@@ -448,6 +463,7 @@ export class ParentalLockService {
         return (
             this.active() &&
             (this.withholdsEverything() ||
+                (this.kidsOnly() && !this.kids.allowsName(groupTitle)) ||
                 this.lockedGroupTitles(playlistId).includes(groupTitle))
         );
     }

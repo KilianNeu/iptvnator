@@ -31,6 +31,7 @@ import {
     dropForeignCategories,
     dropForeignTitles,
     MdblistRatingsService,
+    withGermanGroup,
 } from '@iptvnator/shared/tmdb-runtime';
 import { firstValueFrom } from 'rxjs';
 import {
@@ -350,7 +351,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         // Check in-memory cache first
         const cachedCategories = this.categoryCache.get(cacheKey);
         if (cachedCategories) {
-            return this.visibleCatalogRows(playlistId, type, cachedCategories);
+            return this.shownCategories(playlistId, type, cachedCategories);
         }
 
         // Fetch from API
@@ -366,8 +367,38 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
 
         // Cache in memory
         this.categoryCache.set(cacheKey, categories);
+        await this.noteGroups(playlistId, type, categories);
 
-        return this.visibleCatalogRows(playlistId, type, categories);
+        return this.shownCategories(playlistId, type, categories);
+    }
+
+    private shownCategories(
+        playlistId: string,
+        type: CategoryType,
+        categories: XtreamCategory[]
+    ): XtreamCategory[] {
+        const rows = this.visibleCatalogRows(playlistId, type, categories);
+        return type === 'live' ? rows : withGermanGroup(rows);
+    }
+
+    /** A kids profile goes by the names; the home server keeps them. */
+    private async noteGroups(
+        playlistId: string,
+        type: CategoryType,
+        categories: readonly XtreamCategory[]
+    ): Promise<void> {
+        const ratings = this.injector.get(MdblistRatingsService);
+        this.parentalLock.kids?.note(
+            playlistId,
+            dbCategoryType(type),
+            categories
+        );
+        const groups = ratings.loadKidsGroups();
+        if (this.parentalLock.kidsOnly?.()) await groups;
+        void groups.then((names) => {
+            if (names) this.parentalLock.kids?.allow(names);
+        });
+        void ratings.reportGroups(playlistId, type, categories);
     }
 
     /**
@@ -439,10 +470,16 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         const hidden = excludeHidden
             ? this.hiddenCategoryIds(playlistId, dbCategoryType(type))
             : undefined;
-        if (locked.size === 0 && !hidden?.size) return items;
+        const kids = this.parentalLock.kidsOnly?.() && this.parentalLock.kids;
+        if (locked.size === 0 && !hidden?.size && !kids) return items;
         return items.filter((item) => {
             const id = canonicalCategoryId(item.category_id);
-            return !locked.has(id) && !hidden?.has(id);
+            return (
+                !locked.has(id) &&
+                !hidden?.has(id) &&
+                (!kids ||
+                    kids.allowsXtream(playlistId, dbCategoryType(type), id))
+            );
         });
     }
 
@@ -472,7 +509,9 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 categoryType
             );
             this.categoryCache.set(cacheKey, categories);
+            this.parentalLock.kids?.note(playlistId, type, categories);
         }
+        const kids = this.parentalLock.kidsOnly?.() && this.parentalLock.kids;
         const locked = new Set(
             this.parentalLock.lockedXtreamIds(playlistId, type)
         );
@@ -493,7 +532,9 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 type,
                 xtream_id: xtreamId,
                 hidden: hidden.has(String(xtreamId)),
-                locked: locked.has(xtreamId),
+                locked:
+                    locked.has(xtreamId) ||
+                    (!!kids && !kids.allowsXtream(playlistId, type, xtreamId)),
             });
         }
         return rows;
@@ -534,6 +575,15 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         | XtreamContentItem[]
     > {
         const cacheKey = `${playlistId}-${type}-content`;
+        const categoryType: CategoryType = type === 'movie' ? 'vod' : type;
+        // A kids profile shows nothing before the group names are known.
+        if (
+            this.parentalLock.kidsOnly?.() &&
+            !this.categoryCache.has(`${playlistId}-${categoryType}-categories`)
+        )
+            await this.getCategories(playlistId, credentials, categoryType, {
+                signal: options?.signal,
+            });
 
         // Check in-memory cache first
         const cachedContent = this.contentCache.get(cacheKey);

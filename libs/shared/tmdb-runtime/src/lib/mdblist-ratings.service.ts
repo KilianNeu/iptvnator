@@ -24,6 +24,20 @@ export interface HousePick {
     readonly poster: string;
 }
 
+export interface TitleFacts {
+    /** 0 when unknown */
+    readonly year: number;
+    /** English names, comma separated */
+    readonly genre: string;
+}
+
+/** `[tmdb, score, year, genres]`; bit N of the last stands for `genres[N]`. */
+interface HouseScores {
+    readonly at: number;
+    readonly genres?: readonly string[];
+    readonly scores: readonly [number, number, number?, number?][];
+}
+
 interface CachedRatings {
     readonly at: number;
     readonly ratings: ExternalRating[];
@@ -44,6 +58,7 @@ const HOUSE_REFRESH_MS = 30 * 60 * 1000;
 const TITLES_STORAGE = 'iptvnator.mdblist.reported';
 const TITLES_EVERY_MS = 20 * 60 * 60 * 1000;
 const TITLES_CHUNK = 1000;
+const GROUP_TYPES = { vod: 'movie', series: 'show', live: 'live' } as const;
 const SOURCES: readonly ExternalRating['source'][] = [
     'imdb',
     'tomatoes',
@@ -71,10 +86,14 @@ export class MdblistRatingsService {
     private readonly house = signal<
         Record<MdblistMediaType, ReadonlyMap<number, number>>
     >({ movie: new Map(), show: new Map() });
+    private readonly facts = signal<
+        Record<MdblistMediaType, ReadonlyMap<number, TitleFacts>>
+    >({ movie: new Map(), show: new Map() });
     private readonly houseAt = { movie: 0, show: 0 };
     private readonly houseAsked = { movie: 0, show: 0 };
     private readonly houseReady = signal(false);
     private housePausedUntil = 0;
+    private kidsGroups?: Promise<string[] | undefined>;
 
     isAvailable(): boolean {
         return '__tvShell' in globalThis;
@@ -198,7 +217,7 @@ export class MdblistRatingsService {
         this.houseAsked[mediaType] = now;
         const answer = (await this.askHouse(
             `scores?type=${mediaType}&since=${this.houseAt[mediaType]}`
-        )) as { at: number; scores: [number, number][] } | undefined;
+        )) as HouseScores | undefined;
         if (!answer || !Array.isArray(answer.scores)) {
             this.houseAsked[mediaType] =
                 now - HOUSE_REFRESH_MS + HOUSE_PAUSE_MS;
@@ -208,8 +227,28 @@ export class MdblistRatingsService {
         this.houseReady.set(true);
         if (!answer.scores.length) return;
         const next = new Map(this.house()[mediaType]);
-        for (const [id, score] of answer.scores) next.set(id, score);
+        const facts = new Map(this.facts()[mediaType]);
+        const genres = new Map<number, string>();
+        for (const [id, score, year, mask] of answer.scores) {
+            next.set(id, score);
+            if (!year && !mask) continue;
+            let text = genres.get(mask ?? 0);
+            if (text === undefined) {
+                text = genreNames(mask ?? 0, answer.genres ?? []);
+                genres.set(mask ?? 0, text);
+            }
+            facts.set(id, { year: year ?? 0, genre: text });
+        }
         this.house.update((house) => ({ ...house, [mediaType]: next }));
+        this.facts.update((all) => ({ ...all, [mediaType]: facts }));
+    }
+
+    /** Release year and genres, which the provider's film lists do not have. */
+    titleFacts(
+        mediaType: MdblistMediaType,
+        tmdbId: number
+    ): TitleFacts | undefined {
+        return this.facts()[mediaType].get(tmdbId);
     }
 
     async loadPicks(): Promise<HousePick[]> {
@@ -217,6 +256,38 @@ export class MdblistRatingsService {
         const answer = (await this.askHouse('picks')) as
             { items?: HousePick[] } | undefined;
         return Array.isArray(answer?.items) ? answer.items : [];
+    }
+
+    /** Group names a parent has allowed for kids; undefined when unknown. */
+    async loadKidsGroups(): Promise<string[] | undefined> {
+        if (!this.isAvailable()) return undefined;
+        this.kidsGroups ??= this.askHouse('kids').then((answer) => {
+            const groups = (answer as { groups?: unknown })?.groups;
+            if (Array.isArray(groups)) return groups.map(String);
+            this.kidsGroups = undefined;
+            return undefined;
+        });
+        return this.kidsGroups;
+    }
+
+    /** The house server learns what the category numbers of the titles mean. */
+    async reportGroups(
+        playlistId: string,
+        type: 'vod' | 'series' | 'live',
+        categories: readonly {
+            category_id?: string | number;
+            category_name?: string;
+        }[]
+    ): Promise<void> {
+        if (!this.isAvailable() || !categories.length) return;
+        await this.askHouse('groups', {
+            playlistId,
+            mediaType: GROUP_TYPES[type],
+            rows: categories.map((row) => [
+                Number(row.category_id),
+                row.category_name ?? '',
+            ]),
+        });
     }
 
     /**
@@ -296,6 +367,13 @@ export class MdblistRatingsService {
             return { status: 'error' };
         }
     }
+}
+
+/** The numbers can need more than the 32 bits of JavaScript's operators. */
+function genreNames(mask: number, names: readonly string[]): string {
+    return names
+        .filter((_, bit) => Math.floor(mask / 2 ** bit) % 2 === 1)
+        .join(', ');
 }
 
 /** `[xtream, tmdb, category, title, poster, added]`, the house server's row. */

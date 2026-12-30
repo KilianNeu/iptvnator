@@ -1,4 +1,7 @@
-import type { CatalogGenreKey } from '@iptvnator/portal/shared/util';
+import type {
+    CatalogGenreKey,
+    CatalogYearKey,
+} from '@iptvnator/portal/shared/util';
 import type { PortalWatchStateFilter } from '@iptvnator/portal/shared/util/tokens';
 import { ContentType, XtreamContentLoadState } from '../../xtream-state';
 
@@ -35,6 +38,7 @@ export interface CatalogScrollState {
     sortMode: XtreamCategorySortMode;
     minRating: number | null;
     genre: CatalogGenreKey | null;
+    year: CatalogYearKey | null;
     watchStateFilter: PortalWatchStateFilter;
     visibleCount: number;
     scrollTop: number;
@@ -62,6 +66,8 @@ export interface SelectionState {
     minRating: number | null;
     /** Catalog genre bar selection (movies and series); null shows all */
     genreFilter: CatalogGenreKey | null;
+    /** Release years (movies and series); null shows all */
+    yearFilter: CatalogYearKey | null;
     watchStateFilter: PortalWatchStateFilter;
     /** Movies: one card for the HD, 4K and other versions of a film */
     groupVersions: boolean;
@@ -82,6 +88,7 @@ export const initialSelectionState: SelectionState = {
     categorySearchTerm: '',
     minRating: null,
     genreFilter: null,
+    yearFilter: null,
     watchStateFilter: null,
     groupVersions: false,
     isLoadingDetails: false,
@@ -98,6 +105,7 @@ export const matchesCurrentSelection = (
     snapshot.sortMode === current.sortMode &&
     snapshot.minRating === current.minRating &&
     snapshot.genre === current.genre &&
+    snapshot.year === current.year &&
     snapshot.watchStateFilter === current.watchStateFilter;
 
 export interface XtreamSelectionCategory {

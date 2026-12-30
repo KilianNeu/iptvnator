@@ -177,14 +177,16 @@ function genreMask(text: string): number {
 }
 
 /** Genre text of a catalog row: the SQLite column or the API field. */
-function catalogItemGenreText(item: unknown): string | null {
+export function catalogItemGenreText(item: unknown): string | null {
     if (!item || typeof item !== 'object') return null;
     const genre = (item as { genre?: unknown }).genre;
     return typeof genre === 'string' && genre !== '' ? genre : null;
 }
 
-function catalogItemGenreMask(item: unknown): number {
-    const text = catalogItemGenreText(item);
+/** Where a row's genre text comes from; by default its own field. */
+export type GenreTextOf<T> = (item: T) => string | null;
+
+function maskOf(text: string | null): number {
     return text === null ? 0 : genreMask(text);
 }
 
@@ -204,12 +206,12 @@ export function catalogGenreKeys(text: unknown): readonly CatalogGenreKey[] {
  * Genres present in a list with their item counts, most frequent first.
  * An item with several genres counts once for each.
  */
-export function buildCatalogGenreFacets(
-    items: readonly unknown[]
+export function buildCatalogGenreFacets<T>(
+    items: readonly T[],
+    textOf: GenreTextOf<T> = catalogItemGenreText
 ): CatalogGenreFacet[] {
     const counts = emptyGenreCounts();
-    for (const item of items)
-        addToCounts(counts, catalogItemGenreMask(item), 1);
+    for (const item of items) addToCounts(counts, maskOf(textOf(item)), 1);
     return facetsOf(counts);
 }
 
@@ -259,11 +261,12 @@ function facetsOf(counts: readonly number[]): CatalogGenreFacet[] {
 /** Items of a list that name the genre; order is kept. */
 export function filterByCatalogGenre<T>(
     items: T[],
-    genre: CatalogGenreKey | null
+    genre: CatalogGenreKey | null,
+    textOf: GenreTextOf<T> = catalogItemGenreText
 ): T[] {
     if (!genre) return items;
     const bit = 1 << CATALOG_GENRE_KEYS.indexOf(genre);
-    return items.filter((item) => (catalogItemGenreMask(item) & bit) !== 0);
+    return items.filter((item) => (maskOf(textOf(item)) & bit) !== 0);
 }
 
 /**

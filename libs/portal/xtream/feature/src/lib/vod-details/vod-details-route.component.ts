@@ -54,6 +54,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { ratingsTmdbId } from '../ratings-tmdb-id';
 import { ExternalRatingsComponent } from '../external-ratings.component';
+import { FilmVerdictComponent } from '../film-verdict.component';
 import { injectXtreamDetailNavigation } from '../xtream-detail-navigation';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
 import { VodDetailsMultiSourceUiService } from './vod-details-multi-source-ui.service';
@@ -101,6 +102,7 @@ import {
         AgeRatingChipComponent,
         CastCrewRowComponent,
         ExternalRatingsComponent,
+        FilmVerdictComponent,
         DetailActionButtonComponent,
         DetailCreditsComponent,
         DetailIconButtonComponent,
@@ -160,6 +162,9 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     readonly selectedVodInfo = this.selection.selectedVodInfo;
     protected readonly ratingsId = computed(() =>
         ratingsTmdbId(this.selectedVodInfo())
+    );
+    protected readonly filmStarted = computed(
+        () => (this.playback.routePlaybackPosition()?.positionSeconds ?? 0) > 0
     );
     readonly tmdbMatch = computed<TmdbMatchContext | null>(() => {
         const playlistId = this.xtreamStore.currentPlaylist()?.id;

@@ -1,5 +1,10 @@
 import { foldSearchText } from '@iptvnator/shared/interfaces';
 import {
+    catalogItemYear,
+    type CatalogYearKey,
+    filterByCatalogYear,
+} from '@iptvnator/portal/shared/util';
+import {
     XtreamCategorySortMode,
     XtreamSelectionItem,
 } from './with-selection.models';
@@ -170,6 +175,10 @@ export interface CatalogRefinement {
     readonly minRating: number | null;
     readonly persistentCatalog: boolean;
     readonly ratingOf?: RatingOf;
+    readonly year?: CatalogYearKey | null;
+    readonly yearOf?: (item: XtreamSelectionItem) => number;
+    /** Membership of a group that is more than one category */
+    readonly isIn?: (item: XtreamSelectionItem, categoryId: number) => boolean;
     /** Items of visible categories of the selected type */
     readonly visible: () => XtreamSelectionItem[];
     /** `visible` in the selected order, memoized by the caller */
@@ -183,11 +192,15 @@ export interface CatalogRefinement {
 export function refineCatalogContent(
     refinement: CatalogRefinement
 ): XtreamSelectionItem[] {
-    const { categoryId, categoryType, searchTerm } = refinement;
+    const { categoryId, categoryType, searchTerm, isIn } = refinement;
     const inCategory = () =>
         refinement
             .visible()
-            .filter((item) => Number(item.category_id) === categoryId);
+            .filter((item) =>
+                isIn && categoryId
+                    ? isIn(item, categoryId)
+                    : Number(item.category_id) === categoryId
+            );
 
     if (categoryType === 'live') {
         return filterBySearchTerm(
@@ -197,13 +210,17 @@ export function refineCatalogContent(
     }
 
     const { minRating, sortMode } = refinement;
-    const filtered = filterByMinRating(
-        filterBySearchTerm(
-            categoryId ? inCategory() : refinement.sorted(),
-            searchTerm
+    const filtered = filterByCatalogYear(
+        filterByMinRating(
+            filterBySearchTerm(
+                categoryId ? inCategory() : refinement.sorted(),
+                searchTerm
+            ),
+            minRating,
+            refinement.ratingOf
         ),
-        minRating,
-        refinement.ratingOf
+        refinement.year ?? null,
+        refinement.yearOf ?? catalogItemYear
     );
     return categoryId || searchTerm || minRating
         ? sortByMode(

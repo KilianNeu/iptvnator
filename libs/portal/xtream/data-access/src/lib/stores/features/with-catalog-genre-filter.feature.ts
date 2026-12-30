@@ -8,6 +8,8 @@ import { computed, type Signal } from '@angular/core';
 import {
     buildCatalogGenreFacets,
     type CatalogGenreKey,
+    type CatalogYearKey,
+    type GenreTextOf,
     filterByCatalogGenre,
 } from '@iptvnator/portal/shared/util';
 import type { ContentType } from '../../xtream-state';
@@ -25,6 +27,7 @@ export function withCatalogGenreFilter() {
         {
             state: type<{
                 genreFilter: CatalogGenreKey | null;
+                yearFilter: CatalogYearKey | null;
                 visibleCount: number;
             }>(),
         },
@@ -34,6 +37,14 @@ export function withCatalogGenreFilter() {
                 if (store.genreFilter() === genre) return;
                 patchState(store, {
                     genreFilter: genre,
+                    visibleCount: CATALOG_INITIAL_WINDOW,
+                });
+            },
+            /** Show only items released in these years; null for any. */
+            setYearFilter(year: CatalogYearKey | null): void {
+                if (store.yearFilter() === year) return;
+                patchState(store, {
+                    yearFilter: year,
                     visibleCount: CATALOG_INITIAL_WINDOW,
                 });
             },
@@ -49,15 +60,20 @@ export function withCatalogGenreFilter() {
 export function createCatalogGenreState(
     refined: Signal<XtreamSelectionItem[]>,
     genreFilter: Signal<CatalogGenreKey | null>,
-    contentType: Signal<ContentType>
+    contentType: Signal<ContentType>,
+    genreTextOf?: GenreTextOf<XtreamSelectionItem>
 ) {
     const facets = computed(() =>
-        contentType() === 'live' ? [] : buildCatalogGenreFacets(refined())
+        contentType() === 'live'
+            ? []
+            : buildCatalogGenreFacets(refined(), genreTextOf)
     );
     const active = computed(() => {
         const genre = genreFilter();
         return facets().some((facet) => facet.key === genre) ? genre : null;
     });
-    const filtered = computed(() => filterByCatalogGenre(refined(), active()));
+    const filtered = computed(() =>
+        filterByCatalogGenre(refined(), active(), genreTextOf)
+    );
     return { facets, active, filtered };
 }

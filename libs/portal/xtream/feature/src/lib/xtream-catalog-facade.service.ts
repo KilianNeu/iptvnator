@@ -1,6 +1,7 @@
 import { Provider, Injectable, computed, effect, inject } from '@angular/core';
 import {
     CatalogGenreKey,
+    CatalogYearKey,
     PortalCatalogFacade,
     PortalCatalogItemProgress,
     PortalCatalogPlaylistMeta,
@@ -159,6 +160,9 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     );
     readonly genreFacets = this.xtreamStore.genreFacets;
     readonly genreFilter = this.xtreamStore.activeGenre;
+    readonly yearFilter = computed(() =>
+        this.supportsRatingSort ? this.xtreamStore.yearFilter() : null
+    );
     private readonly genreDiagnostics = createCatalogGenreDiagnostics(
         this.xtreamStore,
         this.logger
@@ -255,6 +259,10 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
 
     setGenreFilter(genre: CatalogGenreKey | null): void {
         if (this.supportsRatingSort) this.xtreamStore.setGenreFilter(genre);
+    }
+
+    setYearFilter(year: CatalogYearKey | null): void {
+        if (this.supportsRatingSort) this.xtreamStore.setYearFilter(year);
     }
 
     setWatchStateFilter(value: PortalWatchStateFilter): void {

@@ -41,6 +41,43 @@ export function categoryLanguage(name: string): Language {
     return FOREIGN_WORDS.test(upper) ? 'foreign' : 'unknown';
 }
 
+const GERMAN =
+    /(^|[^A-Z])(DE|GER|DEU|AT|CH|GERMAN|GERMANY|DEUTSCHE?|DEUTSCHLAND)(?![A-Z])/;
+
+/**
+ * A group over all German ones, first in the list. Its number is far above
+ * what providers use and only digits, as routes expect.
+ */
+export const GERMAN_GROUP_ID = 990_000_049;
+
+export function isGermanCategory(name: string): boolean {
+    const tag = tagOf(name);
+    const upper = name.toUpperCase();
+    return tag && (tag === 'EN' || FOREIGN_CODES.has(tag))
+        ? false
+        : GERMAN.test(upper);
+}
+
+/** Puts the group first where it is neither empty, one group nor everything. */
+export function withGermanGroup<T extends Category>(rows: T[]): T[] {
+    if (!('__tvShell' in globalThis) || !rows.length) return rows;
+    const german = rows.filter((row) =>
+        isGermanCategory(row.category_name ?? '')
+    );
+    if (german.length < 2 || german.length === rows.length) return rows;
+    return [
+        {
+            ...german[0],
+            category_id:
+                typeof german[0].category_id === 'number'
+                    ? GERMAN_GROUP_ID
+                    : String(GERMAN_GROUP_ID),
+            category_name: '★ Alle deutschen',
+        },
+        ...rows,
+    ];
+}
+
 /** On by default, and only in the TV shell. */
 export function onlyGermanAndEnglish(): boolean {
     if (!('__tvShell' in globalThis)) return false;

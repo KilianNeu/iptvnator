@@ -44,6 +44,7 @@ import {
     catalogSortLabels,
 } from './catalog-sort-options';
 
+import { createCatalogYearFilter } from './catalog-year-filter';
 import { CatalogGenreBarComponent } from './catalog-genre-bar.component';
 import { createCatalogWatchFilter } from './catalog-watch-filter';
 import { createCatalogHideWatched } from './catalog-hide-watched';
@@ -154,14 +155,11 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
         this.canFilterByRating() ? (this.catalog.minRating?.() ?? null) : null
     );
     readonly ratingThresholds = [9, 8.5, 8, 7.5, 7, 6.5, 6, 5];
-    /** `8.0`: a half step makes the fixed `.0` of the label wrong. */
-    protected ratingText(value: number): string {
-        return value.toFixed(1);
-    }
     readonly genreFacets = computed(() => this.catalog.genreFacets?.() ?? []);
     readonly selectedGenre = computed(
         () => this.catalog.genreFilter?.() ?? null
     );
+    protected readonly year = createCatalogYearFilter(this.catalog);
     /** One genre is no choice; a selected genre stays visible to clear it. */
     readonly showGenreBar = computed(
         () => this.genreFacets().length > 1 || this.selectedGenre() !== null
@@ -176,6 +174,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     readonly activeRefinementCount = computed(
         () =>
             Number(this.minRating() !== null) +
+            Number(this.year.value() !== null) +
             Number(this.watchFilter.active()) +
             Number(this.hideWatched.active())
     );
@@ -224,6 +223,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
             this.contentSortMode() ?? '',
             String(this.minRating() ?? ''),
             this.selectedGenre() ?? '',
+            this.year.value() ?? '',
             this.watchFilter.value() ?? '',
             this.hideWatched.active(),
         ].join('|');

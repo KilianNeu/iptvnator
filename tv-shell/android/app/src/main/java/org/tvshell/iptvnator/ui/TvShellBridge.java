@@ -80,7 +80,7 @@ final class TvShellBridge {
                 break;
             case "setKeepScreenOn":
                 if (args.size() > 1 && args.get(1) instanceof Boolean) {
-                    activity.setKeepScreenOn((Boolean) args.get(1));
+                    activity.setPagePlaying((Boolean) args.get(1));
                 }
                 break;
             case "exitApp":

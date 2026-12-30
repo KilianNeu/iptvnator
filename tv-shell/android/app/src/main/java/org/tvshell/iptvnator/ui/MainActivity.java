@@ -131,6 +131,7 @@ public class MainActivity extends ComponentActivity {
     private long lastOfferedAt;
     private AlertDialog externalDialog;
     private boolean resumed;
+    private final PagePlaybackSession pagePlayback = new PagePlaybackSession();
     private boolean pageReady;
     private boolean pageFinished;
     private boolean watchdogExtended;
@@ -736,6 +737,12 @@ public class MainActivity extends ComponentActivity {
     void setKeepScreenOn(boolean on) {
         if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    /** What the page plays: keeps the screen on and is readable for a smart home. */
+    void setPagePlaying(boolean playing) {
+        setKeepScreenOn(playing);
+        if (resumed || !playing) pagePlayback.set(this, playing);
     }
 
     /** The page never reported itself ready (or cannot be parsed): the error panel with the diagnostics. */
@@ -1397,6 +1404,7 @@ public class MainActivity extends ComponentActivity {
             js("(function(){if(window.__tvShell && typeof window.__tvShell.setForeground === 'function'){window.__tvShell.setForeground(false);}else{document.querySelectorAll('video,audio').forEach(function(media){media.pause();});}})()");
             webView.onPause();
         }
+        pagePlayback.release();
         super.onPause();
     }
 

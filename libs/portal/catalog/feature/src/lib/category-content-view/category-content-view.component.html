@@ -60,13 +60,32 @@
                                 [attr.aria-label]="
                                     'WORKSPACE.REFINE_CLEAR_RATING'
                                         | translate
-                                            : { value: ratingText(rating) }
+                                            : { value: rating.toFixed(1) }
                                 "
                             >
                                 <mat-icon>{{ appIcons.rating }}</mat-icon>
                                 <span class="refinement-chip-label">
-                                    {{ ratingText(rating) }}+
+                                    {{ rating.toFixed(1) }}+
                                 </span>
+                                <mat-icon iconPositionEnd>close</mat-icon>
+                            </button>
+                        }
+                        @if (year.value(); as chosen) {
+                            <button
+                                type="button"
+                                mat-button
+                                class="refinement-chip year-refinement-chip"
+                                (click)="year.set(null)"
+                                [attr.aria-label]="
+                                    ('REMOVE' | translate) +
+                                    ' ' +
+                                    year.label(chosen)
+                                "
+                            >
+                                <mat-icon>calendar_today</mat-icon>
+                                <span class="refinement-chip-label">{{
+                                    year.label(chosen)
+                                }}</span>
                                 <mat-icon iconPositionEnd>close</mat-icon>
                             </button>
                         }
@@ -211,8 +230,25 @@
                                     }}</span>
                                     @if (minRating(); as rating) {
                                         <span class="refine-rating-value"
-                                            >{{ ratingText(rating) }}+</span
+                                            >{{ rating.toFixed(1) }}+</span
                                         >
+                                    }
+                                </button>
+                            </div>
+                        }
+                        @if (year.supported()) {
+                            <div role="none">
+                                <button
+                                    mat-menu-item
+                                    class="refine-year-trigger"
+                                    [matMenuTriggerFor]="yearMenu"
+                                >
+                                    <mat-icon>calendar_today</mat-icon>
+                                    <span>{{ 'XTREAM.YEAR' | translate }}</span>
+                                    @if (year.value(); as chosen) {
+                                        <span class="refine-rating-value">{{
+                                            year.label(chosen)
+                                        }}</span>
                                     }
                                 </button>
                             </div>
@@ -289,6 +325,38 @@
                         </div>
                     </mat-menu>
                     <mat-menu
+                        #yearMenu="matMenu"
+                        class="refine-menu refine-year-menu"
+                    >
+                        <div
+                            role="group"
+                            [attr.aria-label]="'XTREAM.YEAR' | translate"
+                        >
+                            <button
+                                mat-menu-item
+                                [appMenuItemRadio]="year.value() === null"
+                                (click)="year.set(null)"
+                            >
+                                <mat-icon appMenuItemRadioCheck>check</mat-icon>
+                                <span>{{
+                                    'PORTALS.GENRES.ALL' | translate
+                                }}</span>
+                            </button>
+                            @for (option of year.options; track option) {
+                                <button
+                                    mat-menu-item
+                                    [appMenuItemRadio]="year.value() === option"
+                                    (click)="year.set(option)"
+                                >
+                                    <mat-icon appMenuItemRadioCheck
+                                        >check</mat-icon
+                                    >
+                                    <span>{{ year.label(option) }}</span>
+                                </button>
+                            }
+                        </div>
+                    </mat-menu>
+                    <mat-menu
                         #ratingMenu="matMenu"
                         class="refine-menu refine-rating-menu"
                     >
@@ -326,8 +394,8 @@
                                         'WORKSPACE.FILTER_RATING_MIN'
                                             | translate
                                                 : {
-                                                      value: ratingText(
-                                                          threshold
+                                                      value: threshold.toFixed(
+                                                          1
                                                       ),
                                                   }
                                     }}</span>

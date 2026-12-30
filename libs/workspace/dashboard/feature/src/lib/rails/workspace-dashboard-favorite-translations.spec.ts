@@ -192,6 +192,7 @@ it('keeps colliding Stalker history cards and poster failures separate', async (
                     globalRecentLoading: () => false,
                     globalRecentLiveItems: () => [],
                     globalRecentVodItems: () => items,
+                    globalFavoriteItems: () => [],
                     getPlaybackPositionForItem: () => null,
                     getRecentItemLink: () => link,
                     getRecentItemDetailNavigationState: () => undefined,

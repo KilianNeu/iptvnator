@@ -12,20 +12,18 @@ import type { PortalWatchStateFilter } from '@iptvnator/portal/shared/util/token
 import type { PlaybackPositionsState } from './with-playback-positions.feature';
 import { createWatchFilteredContent } from './xtream-vod-watch-filter';
 import { injectVisibleXtreamLive } from './xtream-visible-live';
-import { injectCatalogRating } from './xtream-catalog-rating';
+import { injectCatalogFacts } from './xtream-catalog-rating';
 import { ContentType } from '../../xtream-state';
 import {
     CATALOG_INITIAL_WINDOW,
     CATALOG_WINDOW_CHUNK,
-    MAX_SAVED_CATALOG_SCROLLS,
-    CatalogScrollState,
     SelectionState,
     XtreamCategorySortMode,
     XtreamSelectionItem,
     ParentSelectionStoreLike,
     initialSelectionState,
-    matchesCurrentSelection,
 } from './with-selection.models';
+import { withCatalogScroll } from './with-catalog-scroll.feature';
 import { findSelectedCategory } from './with-selection-category.util';
 import {
     createCatalogGenreState,
@@ -78,7 +76,15 @@ export function withSelection() {
         withComputed((store) => {
             const runtime = inject(RuntimeCapabilitiesService);
             const visibleLive = injectVisibleXtreamLive(store);
-            const ratingOf = injectCatalogRating(store.selectedContentType);
+            const facts = injectCatalogFacts(store.selectedContentType, () => {
+                const parent = store as ParentSelectionStoreLike;
+                return (
+                    (store.selectedContentType() === 'series'
+                        ? parent.serialCategories?.()
+                        : parent.vodCategories?.()) || []
+                );
+            });
+            const { ratingOf } = facts;
 
             const getVisibleContentForType = (
                 contentType: ContentType
@@ -143,13 +149,21 @@ export function withSelection() {
                 buildCountMap(visibleLive.streams())
             );
             const vodItemCounts = computed(() =>
-                buildCountMap(
-                    (store as ParentSelectionStoreLike).vodStreams?.() || []
+                facts.withGermanCount(
+                    buildCountMap(
+                        (store as ParentSelectionStoreLike).vodStreams?.() || []
+                    ),
+                    (store as ParentSelectionStoreLike).vodCategories?.() || []
                 )
             );
             const seriesItemCounts = computed(() =>
-                buildCountMap(
-                    (store as ParentSelectionStoreLike).serialStreams?.() || []
+                facts.withGermanCount(
+                    buildCountMap(
+                        (store as ParentSelectionStoreLike).serialStreams?.() ||
+                            []
+                    ),
+                    (store as ParentSelectionStoreLike).serialCategories?.() ||
+                        []
                 )
             );
             const selectedTypeContentState = computed(() => {
@@ -184,6 +198,9 @@ export function withSelection() {
                     minRating: store.minRating(),
                     persistentCatalog: runtime.supportsXtreamSqliteDataSource,
                     ratingOf,
+                    year: store.yearFilter(),
+                    yearOf: facts.yearOf,
+                    isIn: facts.isIn,
                     visible: () =>
                         getVisibleContentForType(store.selectedContentType()),
                     sorted: sortedContent,
@@ -199,7 +216,8 @@ export function withSelection() {
             const genre = createCatalogGenreState(
                 versions.cards,
                 store.genreFilter,
-                store.selectedContentType
+                store.selectedContentType,
+                facts.genreTextOf
             );
             const watchFilteredContent = createWatchFilteredContent(
                 store,
@@ -367,6 +385,7 @@ export function withSelection() {
                     categorySearchTerm: '',
                     minRating: null,
                     genreFilter: null,
+                    yearFilter: null,
                 });
             },
 
@@ -430,74 +449,6 @@ export function withSelection() {
             },
 
             /**
-             * Capture the grid scroll offset together with the selection
-             * coordinates it belongs to. One snapshot per selection identity:
-             * re-saving the same list replaces its entry, saving another list
-             * (a tab detour's destroy hook) leaves it intact, and the oldest
-             * entry falls out past the bound.
-             */
-            saveCatalogScrollState(scrollTop: number): void {
-                const snapshot: CatalogScrollState = {
-                    contentType: store.selectedContentType(),
-                    categoryId: store.selectedCategoryId(),
-                    searchTerm: store.categorySearchTerm(),
-                    sortMode: store.contentSortMode(),
-                    minRating: store.minRating(),
-                    genre: store.genreFilter(),
-                    watchStateFilter: store.watchStateFilter(),
-                    visibleCount: store.visibleCount(),
-                    scrollTop,
-                };
-
-                patchState(store, {
-                    savedCatalogScrolls: [
-                        ...store
-                            .savedCatalogScrolls()
-                            .filter(
-                                (saved) =>
-                                    !matchesCurrentSelection(saved, snapshot)
-                            ),
-                        snapshot,
-                    ].slice(-MAX_SAVED_CATALOG_SCROLLS),
-                });
-            },
-
-            /**
-             * If a snapshot exists for the current selection, restore its
-             * render window, remove it, and return the scroll offset to
-             * re-apply. Returns null (leaving other snapshots intact)
-             * otherwise, so a detour through another list never destroys a
-             * saved spot.
-             */
-            consumeCatalogScrollState(): number | null {
-                const current = {
-                    contentType: store.selectedContentType(),
-                    categoryId: store.selectedCategoryId(),
-                    searchTerm: store.categorySearchTerm(),
-                    sortMode: store.contentSortMode(),
-                    minRating: store.minRating(),
-                    genre: store.genreFilter(),
-                    watchStateFilter: store.watchStateFilter(),
-                };
-                const saved = store
-                    .savedCatalogScrolls()
-                    .find((snapshot) =>
-                        matchesCurrentSelection(snapshot, current)
-                    );
-                if (!saved) {
-                    return null;
-                }
-
-                patchState(store, {
-                    visibleCount: saved.visibleCount,
-                    savedCatalogScrolls: store
-                        .savedCatalogScrolls()
-                        .filter((snapshot) => snapshot !== saved),
-                });
-                return saved.scrollTop;
-            },
-
-            /**
              * Set category content sort mode
              */
             setContentSortMode(mode: XtreamCategorySortMode): void {
@@ -558,6 +509,7 @@ export function withSelection() {
                 patchState(store, initialSelectionState);
             },
         })),
+        withCatalogScroll(),
         withCatalogGenreFilter(),
         withCatalogVersions()
     );

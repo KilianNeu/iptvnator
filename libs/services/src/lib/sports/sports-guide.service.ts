@@ -188,7 +188,10 @@ export class SportsGuideService {
     } {
         if (!this.parentalLock.active()) return {};
         // The stored lock flags are not trusted while the lock withholds all.
-        if (this.parentalLock.withholdsEverything())
+        if (
+            this.parentalLock.withholdsEverything() ||
+            this.parentalLock.kidsOnly?.()
+        )
             return { withholdCatalog: true };
         const lockedM3uGroups: Record<string, string[]> = {};
         for (const id of playlistIds) {

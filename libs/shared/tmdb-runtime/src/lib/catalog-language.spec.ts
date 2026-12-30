@@ -3,6 +3,9 @@ import {
     dropForeignCategories,
     dropForeignTitles,
     setOnlyGermanAndEnglish,
+    GERMAN_GROUP_ID,
+    isGermanCategory,
+    withGermanGroup,
 } from './catalog-language';
 
 describe('language of a provider category', () => {
@@ -69,5 +72,39 @@ describe('dropping rows', () => {
         expect(dropForeignCategories(foreign)).toBe(foreign);
         Reflect.deleteProperty(globalThis, '__tvShell');
         expect(dropForeignTitles(rows, categories)).toBe(rows);
+    });
+});
+
+describe('the group over all German ones', () => {
+    const rows = (...names: string[]) =>
+        names.map((category_name, index) => ({
+            category_id: String(index + 1),
+            category_name,
+        }));
+
+    beforeEach(() => Object.assign(globalThis, { __tvShell: {} }));
+    afterEach(() => Reflect.deleteProperty(globalThis, '__tvShell'));
+
+    it('knows German groups', () => {
+        expect(
+            ['DE | ACTION', '[GER] Film', 'Deutsche Filme'].every(
+                isGermanCategory
+            )
+        ).toBe(true);
+        expect(
+            ['EN | ACTION', 'NETFLIX', 'FR | DE FUNES'].some(isGermanCategory)
+        ).toBe(false);
+    });
+
+    it('comes first and only where it says something', () => {
+        const mixed = rows('EN | ACTION', 'DE | ACTION', 'DE | DRAMA');
+        expect(withGermanGroup(mixed)[0].category_id).toBe(
+            String(GERMAN_GROUP_ID)
+        );
+        expect(withGermanGroup(mixed)).toHaveLength(4);
+        const one = rows('EN | ACTION', 'DE | ACTION');
+        expect(withGermanGroup(one)).toBe(one);
+        const all = rows('DE | ACTION', 'DE | DRAMA');
+        expect(withGermanGroup(all)).toBe(all);
     });
 });
