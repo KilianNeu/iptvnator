@@ -58,4 +58,12 @@
         <item name="android:textColor">@color/native_failure_text</item>
         <item name="android:textSize">18sp</item>
     </style>
+
+    <style name="NativeVlcIcon">
+        <item name="android:layout_width">64dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:layout_marginEnd">8dp</item>
+        <item name="android:background">@drawable/native_failure_action</item>
+        <item name="android:tint">@color/native_failure_text</item>
+    </style>
 </resources>

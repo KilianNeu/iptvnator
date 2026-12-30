@@ -60,6 +60,12 @@ final class NativePlaybackFailure {
         detail.append(part);
     }
 
+    /** A lost or stalled connection, or a server in trouble. A refusal stays a refusal. */
+    static boolean worthRetrying(PlaybackException error) {
+        int status = httpStatus(error);
+        return error.errorCode / 1000 == 2 && (status == 0 || status >= 500 || status == 429);
+    }
+
     private static int httpStatus(Throwable error) {
         for (Throwable cause = error; cause != null; cause = cause.getCause()) {
             if (cause instanceof HttpDataSource.InvalidResponseCodeException) {

@@ -13,6 +13,10 @@
     <string name="native_playback_back">Zurück</string>
     <string name="native_playback_audio">Tonspur</string>
     <string name="native_playback_subtitles">Untertitel</string>
+    <string name="native_playback_off">Aus</string>
+    <string name="native_playback_pause">Wiedergabe oder Pause</string>
+    <string name="native_playback_rewind">15 Sekunden zurück</string>
+    <string name="native_playback_forward">30 Sekunden vor</string>
     <string name="native_playback_quality">Qualität</string>
     <string name="native_playback_picture">Bild</string>
     <string name="native_playback_original">Original</string>

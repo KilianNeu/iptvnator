@@ -3,4 +3,4 @@ type: feature
 area: tv
 ---
 
-On Android TV, a stream the built-in player cannot play now names the reason and can be opened in VLC or another installed player.
+On Android TV, VLC's engine now takes over when the built-in player cannot play a stream, and a lost connection is retried. If both fail, the screen names the reason and offers an installed player.

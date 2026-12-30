@@ -73,7 +73,15 @@ audio. The license text ships alongside this notice in FFmpeg-LGPL-2.1.txt.
 Unmodified corresponding source: https://ffmpeg.org/releases/ffmpeg-6.1.6.tar.xz
 Build instructions: tv-shell/scripts/build-media3-ffmpeg.sh in the IPTVnator source.
 
-6. IPTVnator web app
+6. LibVLC 3.7.6 (LGPL 2.1 or later)
+-----------------------------------
+
+VideoLAN's engine plays streams the first player cannot read. It is linked
+dynamically and used unmodified, as published on Maven Central
+(org.videolan.android:libvlc-all). The license text is the one in
+FFmpeg-LGPL-2.1.txt. Source: https://code.videolan.org/videolan/libvlcjni
+
+7. IPTVnator web app
 --------------------
 
 The bundled web app ships its own dependency licenses at /3rdpartylicenses.txt.

@@ -75,6 +75,8 @@
             android:tint="@android:color/white" />
     </LinearLayout>
 
+    <include layout="@layout/native_vlc_player" />
+
     <LinearLayout
         android:id="@+id/native_failure"
         android:layout_width="match_parent"

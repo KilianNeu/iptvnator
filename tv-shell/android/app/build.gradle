@@ -76,6 +76,12 @@ android {
         resources {
             excludes += ['META-INF/LICENSE*', 'META-INF/NOTICE*']
         }
+        jniLibs {
+            // TV sticks run 32-bit apps. Elsewhere the app goes without VLC's engine (40 MB each).
+            excludes += ['arm64-v8a', 'x86', 'x86_64'].collectMany {
+                ["lib/$it/libvlc.so".toString(), "lib/$it/libvlcjni.so".toString()]
+            }
+        }
     }
 
     // The Angular bundle is copied to src/main/assets/www by the build
@@ -121,6 +127,8 @@ dependencies {
     implementation "androidx.media3:media3-datasource-okhttp:$media3Version"
     implementation "androidx.media3:media3-ui:$media3Version"
     implementation "androidx.media3:media3-session:$media3Version"
+    // Plays what Media3 refuses. LGPL 2.1 or later, used unmodified as a shared library.
+    implementation 'org.videolan.android:libvlc-all:3.7.6'
     // Last published NanoHTTPD. Known advisories do not apply: CVE-2020-13697 is in
     // RouterNanoHTTPD (nanolets, not used); CVE-2022-21230 concerns temp files in a shared
     // java.io.tmpdir, which on Android is the app-private cache dir. Request bodies are

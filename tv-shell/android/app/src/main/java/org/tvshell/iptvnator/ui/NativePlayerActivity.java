@@ -5,7 +5,9 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.KeyEvent;
+import android.view.View;
 import android.view.WindowManager;
 import android.widget.ImageButton;
 
@@ -70,6 +72,11 @@ public final class NativePlayerActivity extends Activity {
     private boolean autoplay = true;
     private boolean failed;
     private String failureDetail;
+    /** Media3 is out: VLC plays, or the failure panel shows. */
+    private boolean handedOver;
+    private NativeVlcPlayer vlc;
+    private int connectionRetries;
+    private long lastConnectionRetry;
     private String externalUrl;
     private boolean ended;
     private boolean started;
@@ -87,7 +94,7 @@ public final class NativePlayerActivity extends Activity {
     private final Runnable cacheCheckpoint = new Runnable() {
         @Override
         public void run() {
-            if (player == null || isFinishing() || !ownsCheckpoint()) return;
+            if ((player == null && vlc == null) || isFinishing() || !ownsCheckpoint()) return;
             pausedCheckpoint = playbackResult();
             checkpointHandler.postDelayed(this, 1000);
         }
@@ -215,19 +222,19 @@ public final class NativePlayerActivity extends Activity {
             @Override
             public void onIsPlayingChanged(boolean isPlaying) {
                 started |= isPlaying;
+                if (isPlaying && SystemClock.elapsedRealtime() - lastConnectionRetry > 60_000) connectionRetries = 0;
                 if (isPlaying) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             }
 
             @Override
             public void onTracksChanged(Tracks tracks) {
+                if (handedOver) return;
                 controls.updateTracks(tracks);
                 if (hasUnsupportedTrack(tracks, C.TRACK_TYPE_VIDEO)
                     || hasUnsupportedTrack(tracks, C.TRACK_TYPE_AUDIO)) {
-                    failed = true;
                     failureDetail = NativePlaybackFailure.describe(null, tracks);
-                    player.stop();
-                    showError();
+                    handOver();
                     return;
                 }
                 selectInitialCaption(tracks);
@@ -235,7 +242,7 @@ public final class NativePlayerActivity extends Activity {
 
             @Override
             public void onPlaybackStateChanged(int state) {
-                if (failed) return;
+                if (failed || handedOver) return;
                 if (state == Player.STATE_READY) {
                     applyInitialSeek();
                     canSnapshotCurrentPlayer = !preserveSavedPosition;
@@ -250,6 +257,7 @@ public final class NativePlayerActivity extends Activity {
 
             @Override
             public void onPlayerError(PlaybackException error) {
+                if (handedOver) return;
                 if (!hls && !isFinishing() && error.getCause() instanceof UnrecognizedInputFormatException) {
                     // A manifest may be served behind an extensionless URL or a redirect.
                     HttpUrl manifest = entry == null ? stream : entry.prepareHlsManifest();
@@ -260,13 +268,22 @@ public final class NativePlayerActivity extends Activity {
                     }
                     retryNeedsFreshLink = true;
                 }
-                failed = true;
                 if (retryNeedsFreshLink) {
+                    failed = true;
                     finish();
                     return;
                 }
+                if (entry == null && connectionRetries < 2 && NativePlaybackFailure.worthRetrying(error)) {
+                    connectionRetries++;
+                    lastConnectionRetry = SystemClock.elapsedRealtime();
+                    checkpointHandler.postDelayed(() -> {
+                        // Preparing again goes on where the connection was lost.
+                        if (player != null && !handedOver && !isFinishing()) player.prepare();
+                    }, 1500L * connectionRetries);
+                    return;
+                }
                 failureDetail = NativePlaybackFailure.describe(error, player.getCurrentTracks());
-                showError();
+                handOver();
             }
         });
         view.setPlayer(live ? new ForwardingPlayer(player) {
@@ -291,10 +308,11 @@ public final class NativePlayerActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (player != null && !failed && !isFinishing()) {
+        if (player != null && !failed && !handedOver && !isFinishing()) {
             openMediaSession();
             player.setPlayWhenReady(autoplay);
         }
+        if (vlc != null) vlc.play();
         checkpointHandler.post(cacheCheckpoint);
     }
 
@@ -401,6 +419,59 @@ public final class NativePlayerActivity extends Activity {
             ? R.string.native_playback_unmute : R.string.native_playback_mute));
     }
 
+    /** VLC reads streams Media3 refuses, so it gets a try before the viewer sees an error. */
+    private void handOver() {
+        handedOver = true;
+        snapshot();
+        if (player != null) player.stop();
+        // Not from inside the listener of the player that is being released.
+        checkpointHandler.post(() -> {
+            if (isFinishing() || player == null) return;
+            played = playedMs();
+            releaseMediaSession();
+            releasePlayer();
+            // A portal's one-time link has been used up by the first attempt.
+            if (temporaryEntry != null || !NativeVlcPlayer.available(this)) {
+                failed = true;
+                showError();
+                return;
+            }
+            controls.showError();
+            view.setVisibility(View.GONE);
+            vlc = new NativeVlcPlayer(this, getIntent().getExtras(), position, new NativeVlcPlayer.Listener() {
+                @Override
+                public void onEnded() {
+                    ended = true;
+                    finish();
+                }
+
+                @Override
+                public void onFailed() {
+                    snapshot();
+                    started |= vlc.started();
+                    played = playedMs();
+                    vlc.close();
+                    vlc = null;
+                    failed = true;
+                    showError();
+                }
+            });
+            if (httpClient != null) {
+                OkHttpClient client = httpClient;
+                // Many providers allow one connection at a time: let go of ours first.
+                new Thread(() -> client.connectionPool().evictAll()).start();
+            }
+            vlc.start(stream.toString(), getIntent().getBundleExtra("headers"), nativeVolume);
+        });
+    }
+
+    private void releasePlayer() {
+        trackPreferences = player.getTrackSelectionParameters();
+        view.setPlayer(null);
+        player.release();
+        player = null;
+    }
+
     private void showError() {
         view.setUseController(false);
         controls.showError();
@@ -410,7 +481,6 @@ public final class NativePlayerActivity extends Activity {
     }
 
     private void openExternally(String packageName) {
-        // Many providers allow one connection at a time: let go of ours first.
         OkHttpClient client = httpClient;
         if (client != null) new Thread(() -> client.connectionPool().evictAll()).start();
         String url = stream.toString();
@@ -440,8 +510,9 @@ public final class NativePlayerActivity extends Activity {
         if (player != null) {
             autoplay = player.getPlayWhenReady();
             player.pause();
-            if (!isFinishing() && ownsCheckpoint()) pausedCheckpoint = playbackResult();
         }
+        if (vlc != null) vlc.pause();
+        if ((player != null || vlc != null) && !isFinishing() && ownsCheckpoint()) pausedCheckpoint = playbackResult();
         super.onPause();
     }
 
@@ -451,10 +522,14 @@ public final class NativePlayerActivity extends Activity {
         if (player != null) {
             snapshot();
             played = playedMs();
-            trackPreferences = player.getTrackSelectionParameters();
-            view.setPlayer(null);
-            player.release();
-            player = null;
+            releasePlayer();
+        }
+        if (vlc != null) {
+            snapshot();
+            played = playedMs();
+            started |= vlc.started();
+            vlc.release();
+            vlc = null;
         }
         if (temporaryEntry != null && httpClient != null) httpClient.connectionPool().evictAll();
         super.onStop();
@@ -484,6 +559,7 @@ public final class NativePlayerActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (vlc != null && vlc.handleKeyEvent(event)) return true;
         if (view != null && findViewById(R.id.native_controls).hasFocus()) view.showController();
         if (controls != null && controls.handleKeyEvent(event)) return true;
         return handleExitKey(event) || super.dispatchKeyEvent(event);
@@ -546,11 +622,16 @@ public final class NativePlayerActivity extends Activity {
 
     private Intent playbackResult() {
         snapshot();
+        if (vlc != null) started |= vlc.started();
         boolean completed = ended && started && !live;
         // At natural EOF, the terminal playhead gives the runtime of a stream
         // that did not advertise its duration. Back and Home keep the resume guard.
         if (completed && player != null) {
             duration = Math.max(1000, Math.max(player.getDuration(), player.getCurrentPosition()));
+            position = duration;
+        }
+        if (completed && vlc != null) {
+            duration = Math.max(1000, Math.max(vlc.duration(), vlc.position()));
             position = duration;
         }
         boolean savePosition = positionVerified || completed;
@@ -563,12 +644,19 @@ public final class NativePlayerActivity extends Activity {
     }
 
     private long playedMs() {
+        if (vlc != null) return played + vlc.playedMs();
         if (player == null) return played;
         PlaybackStats snapshot = stats.getCombinedPlaybackStats();
         return played + snapshot.getTotalPlayTimeMs();
     }
 
     private void snapshot() {
+        if (vlc != null && !live && vlc.started()) {
+            duration = vlc.duration();
+            position = vlc.position();
+            positionVerified = true;
+            return;
+        }
         if (player == null || live || !canSnapshotCurrentPlayer) return;
         duration = Math.max(0, player.getDuration());
         position = Math.max(0, player.getCurrentPosition());
