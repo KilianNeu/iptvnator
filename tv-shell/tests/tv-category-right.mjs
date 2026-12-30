@@ -1,4 +1,4 @@
-/** Right from the category list: the page beside it, never the list's own toolbar. Needs devserver/run-dev.sh. */
+/** Right from the category list: the page beside it, never the list's own toolbar. Down in the side rail: Settings. Needs devserver/run-dev.sh. */
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium } = require('@playwright/test');
@@ -123,5 +123,23 @@ for (const n of [0, 4]) {
         `Right from category ${n} beside the grid: ${landed}`
     );
 }
+// Down walks the whole side rail to Settings, also beside a category list.
+await page.evaluate(() => document.querySelector('.app-rail a').focus());
+let foot = '';
+for (let n = 0; n < 14; n += 1) {
+    await press('ArrowDown');
+    foot = await page.evaluate(() =>
+        document.activeElement.getAttribute('aria-label')
+    );
+}
+check(
+    foot === 'Open settings',
+    `Down through the rail ends on Settings: ${foot}`
+);
+await press('ArrowUp');
+check(
+    await page.evaluate(() => !!document.activeElement.closest('.app-rail')),
+    'Up from Settings stays in the rail'
+);
 await b.close();
 process.exit(failures ? 1 : 0);

@@ -791,6 +791,14 @@
             reach.top = reach.right = reach.bottom = reach.left = 0;
             if (heldBar) heldBar.removeAttribute('inert');
         }
+        // Settings sits at the foot of the side rail, further from its neighbour icon than the
+        // category list beside it. Up and Down pass that list; the rail's last icon is the end.
+        var rail = (dir === 'down' || dir === 'up') && exclude && exclude.closest('.app-rail');
+        if (rail && next && next.el.closest('app-workspace-context-panel')) {
+            var inRail = findNext(dir, src, rail, exclude);
+            if (!inRail) return true;
+            next = inRail;
+        }
         // Down from the page's last control goes to Save, not across into the settings nav.
         var barPage = heldBar && heldBar.closest('main');
         if (barPage && next && exclude && barPage.contains(exclude) && !barPage.contains(next.el)) next = null;

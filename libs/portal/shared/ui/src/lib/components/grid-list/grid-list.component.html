@@ -107,11 +107,13 @@
                             @if (rating || formats || versions) {
                                 <span class="cover-title-overlay__meta">
                                     @if (rating) {
-                                        <span class="rating"
-                                            ><mat-icon>{{
-                                                appIcons.rating
-                                            }}</mat-icon
-                                            >{{ rating }}</span
+                                        <span class="rating">
+                                            @if (!score(i)) {
+                                                <mat-icon>{{
+                                                    appIcons.rating
+                                                }}</mat-icon>
+                                            }
+                                            {{ rating }}</span
                                         >
                                     }
                                     @if (formats) {
@@ -197,12 +199,18 @@
                                     <div
                                         class="rating"
                                         [matTooltip]="
-                                            ratingLabelKey(i) | translate
+                                            score(i)
+                                                ? 'MDBList'
+                                                : (ratingLabelKey(i)
+                                                  | translate)
                                         "
                                     >
-                                        <mat-icon>{{
-                                            appIcons.rating
-                                        }}</mat-icon>{{ rating }}
+                                        @if (!score(i)) {
+                                            <mat-icon>{{
+                                                appIcons.rating
+                                            }}</mat-icon>
+                                        }
+                                        {{ rating }}
                                     </div>
                                 }
                                 @if (formats) {

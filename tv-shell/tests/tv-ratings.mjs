@@ -28,13 +28,49 @@ const vods = cats.flatMap((c, i) =>
         category_id: c.category_id,
         container_extension: 'mp4',
         added: '1700000000',
+        tmdb: String(1000 + i * 100 + k),
     }))
 );
+// Panels number a series only in the catalogue row, and as `tmdb`.
+const series = [...Array(20)].map((_, k) => ({
+    name: `Serie ${k}`,
+    series_id: 500 + k,
+    cover: '',
+    rating: '6',
+    category_id: '900',
+    tmdb: String(2001 + k),
+}));
 await page.route(/\/xtream\b.*action=/, async (r) => {
     const u = new URL(r.request().url());
     const a = u.searchParams.get('action');
     let p;
     if (a === 'get_vod_categories') p = cats;
+    if (a === 'get_series_categories')
+        p = [{ category_id: '900', category_name: 'SERIEN', parent_id: 0 }];
+    if (a === 'get_series') p = series;
+    if (a === 'get_series_info')
+        p = {
+            info: {
+                name: 'Serie 0',
+                cover: '',
+                plot: 'x',
+                rating: '6',
+                backdrop_path: [],
+            },
+            seasons: [],
+            episodes: {
+                1: [
+                    {
+                        id: '1',
+                        episode_num: 1,
+                        title: 'E1',
+                        container_extension: 'mp4',
+                        info: [],
+                        season: 1,
+                    },
+                ],
+            },
+        };
     if (a === 'get_vod_streams') {
         const c = u.searchParams.get('category_id');
         p = c ? vods.filter((v) => v.category_id === c) : vods;
@@ -152,6 +188,71 @@ await page.waitForTimeout(5000);
 check(
     (await chips()).length === 4 && asked.length === 1,
     `the second visit is served from the cache (${asked.length} request)`
+);
+
+// Overview: MDBList's average in percent, the provider's star where it has none.
+const cards = async () =>
+    (
+        await page
+            .locator('app-grid-list [data-test-id=grid-meta] .rating')
+            .allTextContents()
+    ).map((t) => t.replace(/\s+/g, ' ').trim());
+const overview = moviePage.replace(/\/\d+$/, '');
+asked.length = 0;
+await page.goto(overview);
+await page.waitForTimeout(6000);
+let seen = await cards();
+check(
+    seen.length > 5 &&
+        seen.every((text, n) =>
+            (1000 + n) % 7
+                ? text === `${50 + ((1000 + n) % 40)} %`
+                : /7\.0$/.test(text)
+        ),
+    `movie cards: ${seen.slice(0, 8).join(' | ')}`
+);
+check(
+    asked.length === 1 && asked[0].tmdbIds.length === 20,
+    `one request for the whole page (${asked.length})`
+);
+await page.screenshot({ path: '/tmp/grid.png' });
+await page.goto(moviePage.replace(/\/vod\/.*$/, '/series/900'));
+await page.waitForTimeout(5000);
+seen = await cards();
+check(
+    seen[0] === '51 %' && /6\.0$/.test(seen[1]),
+    `series cards: ${seen.slice(0, 4).join(' | ')}`
+);
+await page.locator('app-grid-list mat-card').first().click();
+await page.waitForTimeout(3000);
+check(
+    (await chips())[0] === 'IMDb 7.4',
+    `series page numbered only in the catalogue: ${await chips()}`
+);
+
+// Daily limit: every card falls back to the provider's rating.
+await page.evaluate(() => {
+    localStorage.setItem('iptvnator.mdblist.key', 'spent-key');
+    localStorage.removeItem('iptvnator.mdblist.scores');
+    localStorage.removeItem('iptvnator.mdblist.ratings');
+});
+asked.length = 0;
+await page.goto(overview);
+await page.waitForTimeout(6000);
+seen = await cards();
+check(
+    seen.length > 5 && seen.every((text) => /7\.0$/.test(text)),
+    `limit reached, movie cards: ${seen.slice(0, 3).join(' | ')}`
+);
+check(
+    asked.length === 1,
+    `limit reached, no further requests (${asked.length})`
+);
+await page.goto(moviePage);
+await page.waitForTimeout(5000);
+check(
+    (await chips()).join('|') === '★ 6.1',
+    `limit reached, movie page: ${await chips()}`
 );
 await b.close();
 process.exit(failures ? 1 : 0);

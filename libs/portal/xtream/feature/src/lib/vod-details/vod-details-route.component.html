@@ -346,7 +346,7 @@
             }
             <app-external-ratings
                 mediaType="movie"
-                [tmdbId]="info.tmdb_id"
+                [tmdbId]="ratingsId()"
                 [fallback]="info.rating_imdb"
             />
             @if (isDownloaded()) {

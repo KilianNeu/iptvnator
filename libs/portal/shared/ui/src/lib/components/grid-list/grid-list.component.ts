@@ -3,10 +3,12 @@ import {
     Component,
     ElementRef,
     computed,
+    effect,
     inject,
     input,
     output,
     signal,
+    untracked,
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
@@ -29,6 +31,10 @@ import {
     ProgressCapsuleComponent,
     WatchedBadgeComponent,
 } from '@iptvnator/ui/components';
+import {
+    type MdblistMediaType,
+    MdblistRatingsService,
+} from '@iptvnator/shared/tmdb-runtime';
 import { CoverTitlesService } from '../../cover-titles/cover-titles.service';
 import { StateViewComponent } from '@iptvnator/ui/state';
 import { resolveGridYear } from './grid-card-year';
@@ -81,6 +87,11 @@ export function resolveGridRating(
     item: Pick<GridListItem, 'rating' | 'rating_imdb'>
 ): string | undefined {
     return formatGridRating(item.rating_imdb) ?? formatGridRating(item.rating);
+}
+
+function gridTmdbId(item: GridListItem): number {
+    const id = Number(item['tmdb_id'] ?? item['tmdb']);
+    return Number.isSafeInteger(id) && id > 0 ? id : 0;
 }
 
 const BLANK_ARTWORK_URL_PATTERN =
@@ -163,7 +174,22 @@ export class GridListComponent {
             this.settingsStore.resolvedEpgOffsetMinutes()
         );
     }
-    protected readonly resolveRating = resolveGridRating;
+    private readonly mdblist = inject(MdblistRatingsService);
+    private readonly scoreType = computed<MdblistMediaType | null>(() => {
+        if (this.variant() === 'logo') return null;
+        const type = this.type();
+        return type === 'vod' ? 'movie' : type === 'series' ? 'show' : null;
+    });
+    /** MDBList's average, else (none, limit reached, no key) the provider's rating. */
+    protected resolveRating(item: GridListItem): string | undefined {
+        const score = this.score(item);
+        if (score === undefined) return undefined;
+        return score ? `${score} %` : resolveGridRating(item);
+    }
+    protected score(item: GridListItem): number | undefined {
+        const type = this.scoreType();
+        return type ? this.mdblist.score(type, gridTmdbId(item)) : 0;
+    }
     protected readonly resolveYear = resolveGridYear;
     protected readonly ratingLabelKey = (item: GridListItem): string =>
         formatGridRating(item.rating_imdb)
@@ -219,6 +245,25 @@ export class GridListComponent {
     readonly skeletonRows = computed(() =>
         Array.from({ length: 12 }, (_, index) => index)
     );
+
+    constructor() {
+        effect((onCleanup) => {
+            const type = this.scoreType();
+            const first = this.gridWindow.rendered()[0];
+            this.mdblist.apiKey();
+            if (!type || !first || this.isLoading()) return;
+            // One request covers the cards on screen and the next ones, and
+            // a held key does not send one per row.
+            const items = untracked(this.items);
+            const start = Math.max(0, items.indexOf(first));
+            const ids = items.slice(start, start + 100).map(gridTmdbId);
+            const timer = setTimeout(
+                () => void this.mdblist.loadScores(type, ids),
+                300
+            );
+            onCleanup(() => clearTimeout(timer));
+        });
+    }
 
     restoreScrollPosition(top: number): void {
         this.host.scrollTo({ top });

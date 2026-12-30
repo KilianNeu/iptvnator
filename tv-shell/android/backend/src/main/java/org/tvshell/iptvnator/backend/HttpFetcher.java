@@ -204,6 +204,38 @@ public class HttpFetcher {
         }
     }
 
+    /** One JSON POST to a fixed service; a redirect is a failure, the body is never sent elsewhere. */
+    String postJson(String url, String json, int timeoutMs) throws ProviderException {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(url).openConnection();
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(timeoutMs);
+            connection.setReadTimeout(timeoutMs);
+            connection.setRequestMethod("POST");
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", "application/json");
+            connection.setRequestProperty("Accept", "application/json");
+            connection.setRequestProperty("User-Agent", DEFAULT_USER_AGENT);
+            byte[] body = json.getBytes(UTF8);
+            connection.setFixedLengthStreamingMode(body.length);
+            try (java.io.OutputStream out = connection.getOutputStream()) {
+                out.write(body);
+            }
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) throw new ProviderException(status, "HTTP " + status);
+            try (InputStream in = connection.getInputStream()) {
+                return new String(readAll(in, -1, 4L * 1024 * 1024), UTF8);
+            }
+        } catch (TooLargeException e) {
+            throw tooLarge();
+        } catch (IOException e) {
+            throw mapNetworkError(e);
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
     public Result testConnection(String url, Map<String, String> headers, int timeoutMs) throws ProviderException {
         return get(url, headers, timeoutMs);
     }

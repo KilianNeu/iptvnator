@@ -25,7 +25,7 @@
                 [runTimeMinutes]="info.episode_run_time"
                 [rating]="info.rating"
             />
-            <app-external-ratings mediaType="show" [tmdbId]="info.tmdb_id" />
+            <app-external-ratings mediaType="show" [tmdbId]="ratingsId()" />
         </ng-template>
 
         <ng-template appDetailMeta>

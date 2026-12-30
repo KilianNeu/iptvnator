@@ -18,6 +18,11 @@ const KEY_STORAGE = 'iptvnator.mdblist.key';
 const CACHE_STORAGE = 'iptvnator.mdblist.ratings';
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const CACHE_LIMIT = 300;
+const SCORE_STORAGE = 'iptvnator.mdblist.scores';
+const SCORE_LIMIT = 5000;
+const SCORE_BATCH = 100;
+/** After a refusal (daily limit, key, offline) the cards keep the provider's rating this long. */
+const SCORE_PAUSE_MS = 15 * 60 * 1000;
 const SOURCES: readonly ExternalRating['source'][] = [
     'imdb',
     'tomatoes',
@@ -35,6 +40,12 @@ export class MdblistRatingsService {
     private readonly key = signal(read(KEY_STORAGE) ?? '');
     private readonly pending = new Map<string, Promise<ExternalRating[]>>();
     readonly apiKey = this.key.asReadonly();
+    /** `movie:550` to [score 0-100, time]; score 0 means MDBList has none. */
+    private readonly scores = signal<Record<string, [number, number]>>(
+        readRecord(SCORE_STORAGE)
+    );
+    private readonly asking = new Set<string>();
+    private readonly pausedUntil = signal(0);
 
     isAvailable(): boolean {
         return '__tvShell' in globalThis;
@@ -44,7 +55,10 @@ export class MdblistRatingsService {
     saveApiKey(value: string): boolean {
         const apiKey = value.trim();
         const saved = write(KEY_STORAGE, apiKey);
-        if (saved) this.key.set(apiKey);
+        if (saved) {
+            this.key.set(apiKey);
+            this.pausedUntil.set(0);
+        }
         return saved;
     }
 
@@ -61,7 +75,7 @@ export class MdblistRatingsService {
         const apiKey = this.key();
         if (!apiKey || !this.isAvailable()) return [];
         const id = `${mediaType}:${tmdbId}`;
-        const cached = readCache()[id];
+        const cached = readRecord<CachedRatings>(CACHE_STORAGE)[id];
         if (cached && Date.now() - cached.at < CACHE_TTL_MS) {
             return cached.ratings;
         }
@@ -77,27 +91,83 @@ export class MdblistRatingsService {
         return load;
     }
 
+    /**
+     * The average score of a card: a number, 0 when there is none and the
+     * card falls back to the provider's rating, undefined while it is asked.
+     */
+    score(mediaType: MdblistMediaType, tmdbId: number): number | undefined {
+        if (!this.key() || !this.isAvailable() || !(tmdbId > 0)) return 0;
+        const known = this.scores()[`${mediaType}:${tmdbId}`];
+        return known ? known[0] : this.pausedUntil() ? 0 : undefined;
+    }
+
+    /** Asks for the scores not known yet, up to 100 titles per request. */
+    async loadScores(
+        mediaType: MdblistMediaType,
+        tmdbIds: readonly number[]
+    ): Promise<void> {
+        const apiKey = this.key();
+        if (!apiKey || !this.isAvailable()) return;
+        if (this.pausedUntil() > Date.now()) return;
+        const known = this.scores();
+        const ids = Array.from(new Set(tmdbIds))
+            .filter((id) => {
+                const key = `${mediaType}:${id}`;
+                const age = Date.now() - (known[key]?.[1] ?? 0);
+                return id > 0 && age > CACHE_TTL_MS && !this.asking.has(key);
+            })
+            .slice(0, SCORE_BATCH);
+        if (!ids.length) return;
+        ids.forEach((id) => this.asking.add(`${mediaType}:${id}`));
+        const answer = await this.post({ apiKey, mediaType, tmdbIds: ids });
+        ids.forEach((id) => this.asking.delete(`${mediaType}:${id}`));
+        if (answer.status !== 'ok') {
+            this.pausedUntil.set(Date.now() + SCORE_PAUSE_MS);
+            return;
+        }
+        this.pausedUntil.set(0);
+        const found = (answer.scores ?? {}) as Record<string, unknown>;
+        const next = { ...this.scores() };
+        for (const id of ids) {
+            const score = Number(found[id]);
+            const valid = score > 0 && score <= 100;
+            next[`${mediaType}:${id}`] = [
+                valid ? Math.round(score) : 0,
+                Date.now(),
+            ];
+        }
+        dropOldest(next, SCORE_LIMIT);
+        this.scores.set(next);
+        write(SCORE_STORAGE, JSON.stringify(next));
+    }
+
     private async request(
         mediaType: MdblistMediaType,
         tmdbId: number,
         apiKey: string
     ): Promise<{ status: MdblistStatus; ratings: ExternalRating[] }> {
+        const answer = await this.post({ apiKey, mediaType, tmdbId });
+        return {
+            status: answer.status,
+            ratings: answer.status === 'ok' ? toRatings(answer.ratings) : [],
+        };
+    }
+
+    private async post(body: object): Promise<{
+        status: MdblistStatus;
+        ratings?: unknown;
+        scores?: unknown;
+    }> {
         try {
             const response = await fetch('/api/mdblist', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ apiKey, mediaType, tmdbId }),
+                body: JSON.stringify(body),
             });
-            const body = (await response.json()) as {
-                status?: MdblistStatus;
-                ratings?: unknown;
-            };
-            if (!response.ok || body.status !== 'ok') {
-                return { status: body.status ?? 'error', ratings: [] };
-            }
-            return { status: 'ok', ratings: toRatings(body.ratings) };
+            const answer = await response.json();
+            return response.ok && answer.status ? answer : { status: 'error' };
         } catch {
-            return { status: 'error', ratings: [] };
+            return { status: 'error' };
         }
     }
 }
@@ -117,25 +187,29 @@ export function toRatings(raw: unknown): ExternalRating[] {
     return ratings;
 }
 
-function readCache(): Record<string, CachedRatings> {
+function readRecord<T>(key: string): Record<string, T> {
     try {
-        const parsed: unknown = JSON.parse(read(CACHE_STORAGE) ?? '{}');
+        const parsed: unknown = JSON.parse(read(key) ?? '{}');
         return parsed && typeof parsed === 'object'
-            ? (parsed as Record<string, CachedRatings>)
+            ? (parsed as Record<string, T>)
             : {};
     } catch {
         return {};
     }
 }
 
-function remember(id: string, ratings: ExternalRating[]): void {
-    const cache = readCache();
-    delete cache[id];
-    const oldest = Object.keys(cache);
-    for (const key of oldest.slice(0, oldest.length + 1 - CACHE_LIMIT)) {
+function dropOldest(cache: Record<string, unknown>, limit: number): void {
+    const keys = Object.keys(cache);
+    for (const key of keys.slice(0, Math.max(0, keys.length - limit))) {
         delete cache[key];
     }
+}
+
+function remember(id: string, ratings: ExternalRating[]): void {
+    const cache = readRecord<CachedRatings>(CACHE_STORAGE);
+    delete cache[id];
     cache[id] = { at: Date.now(), ratings };
+    dropOldest(cache, CACHE_LIMIT);
     write(CACHE_STORAGE, JSON.stringify(cache));
 }
 

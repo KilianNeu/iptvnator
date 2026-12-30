@@ -6,6 +6,7 @@ import {
     inject,
     OnDestroy,
     signal,
+    untracked,
     ChangeDetectionStrategy,
     viewChild,
 } from '@angular/core';
@@ -55,6 +56,7 @@ import {
     XtreamSerieEpisode,
     XtreamSerieInfo,
 } from '@iptvnator/shared/interfaces';
+import { ratingsTmdbId } from '../ratings-tmdb-id';
 import { ExternalRatingsComponent } from '../external-ratings.component';
 import { injectXtreamDetailNavigation } from '../xtream-detail-navigation';
 import {
@@ -137,6 +139,17 @@ export class SerialDetailsComponent implements OnDestroy {
         viewChild<SeasonContainerComponent>('seasonContainer');
 
     readonly selectedItem = signal<XtreamSerieDetailsView | null>(null);
+    protected readonly ratingsId = computed(() => {
+        const item = this.selectedItem();
+        const inDetails = ratingsTmdbId(item?.info, item);
+        if (inDetails || !item) return inDetails;
+        const id = Number(item.series_id);
+        return ratingsTmdbId(
+            untracked(this.xtreamStore.serialStreams).find(
+                (row) => Number(row.series_id) === id
+            )
+        );
+    });
     readonly tmdbMatch = computed<TmdbMatchContext | null>(() => {
         const item = this.selectedItem();
         const playlistId = this.currentPlaylistId();

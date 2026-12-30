@@ -52,6 +52,7 @@ import {
     XtreamVodInfo,
     type ExternalPlayerName,
 } from '@iptvnator/shared/interfaces';
+import { ratingsTmdbId } from '../ratings-tmdb-id';
 import { ExternalRatingsComponent } from '../external-ratings.component';
 import { injectXtreamDetailNavigation } from '../xtream-detail-navigation';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
@@ -157,6 +158,9 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     readonly selectedCatalogItem = this.selection.selectedCatalogItem;
     private readonly multiSourceMovie = this.selection.multiSourceMovie;
     readonly selectedVodInfo = this.selection.selectedVodInfo;
+    protected readonly ratingsId = computed(() =>
+        ratingsTmdbId(this.selectedVodInfo())
+    );
     readonly tmdbMatch = computed<TmdbMatchContext | null>(() => {
         const playlistId = this.xtreamStore.currentPlaylist()?.id;
         const info = getXtreamVodInfo(this.selectedItem());

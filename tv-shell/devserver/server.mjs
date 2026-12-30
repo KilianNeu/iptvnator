@@ -211,9 +211,15 @@ export async function handleApi(req, res, url, allowedOrigins = PROVIDER_ORIGINS
     }
     if (req.method === 'POST' && path === '/mdblist') {
         // MdblistRatings.java asks api.mdblist.com; here the key decides the canned answer.
-        const { apiKey, mediaType, tmdbId } = JSON.parse((await readBody(req)) || '{}');
+        const { apiKey, mediaType, tmdbId, tmdbIds } = JSON.parse((await readBody(req)) || '{}');
+        if (apiKey === 'spent-key') return json(res, 200, { status: 'limit' });
+        if (Array.isArray(tmdbIds)) {
+            // Every seventh title is one MDBList does not know.
+            const known = apiKey === 'good-key' ? tmdbIds.filter((id) => id % 7) : [];
+            return json(res, 200, { status: 'ok', scores: Object.fromEntries(known.map((id) => [id, 50 + (id % 40)])) });
+        }
         if (apiKey !== 'good-key') return json(res, 200, { status: 'key' });
-        const value = mediaType === 'movie' && Number(tmdbId) > 0;
+        const value = ['movie', 'show'].includes(mediaType) && Number(tmdbId) > 0;
         const ratings = value
             ? [['tomatoes', 88], ['imdb', 7.4], ['metacritic', 71], ['letterboxd', 3.9], ['trakt', 74]]
             : [];

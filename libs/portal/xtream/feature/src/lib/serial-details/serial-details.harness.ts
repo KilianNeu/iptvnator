@@ -98,6 +98,7 @@ const initialPlaylist = {
 export function createSerialDetailsStubs() {
     return {
         selectedItem: signal<unknown>(null),
+        serialStreams: signal([]),
         selectedContentType: signal<'series'>('series'),
         isFavorite: signal(false),
         isLoadingDetails: signal(false),
@@ -198,6 +199,7 @@ export async function configureSerialDetailsTestBed(
                 provide: XtreamStore,
                 useValue: {
                     selectedItem: stubs.selectedItem,
+                    serialStreams: stubs.serialStreams,
                     selectedContentType: stubs.selectedContentType,
                     isFavorite: stubs.isFavorite,
                     isLoadingDetails: stubs.isLoadingDetails,
