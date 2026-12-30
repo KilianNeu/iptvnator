@@ -53,7 +53,7 @@ final class NativePlayerControls {
         quality.setOnClickListener(button -> showQuality());
         picture.setOnClickListener(button -> showPicture());
         playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener)
-            visibility -> bar.setVisibility(failed ? View.VISIBLE : visibility));
+            visibility -> bar.setVisibility(failed ? View.GONE : visibility));
         updateTracks(Tracks.EMPTY);
         updatePicture();
     }
@@ -137,7 +137,7 @@ final class NativePlayerControls {
     }
 
     boolean handleKeyEvent(KeyEvent event) {
-        if (event.getAction() != KeyEvent.ACTION_DOWN || dialog != null) return false;
+        if (event.getAction() != KeyEvent.ACTION_DOWN || dialog != null || failed) return false;
         // Once the controls have faded nothing on the screen has the focus, so no view would
         // hear the remote: OK, Left, Right and Down bring them back, with Pause selected.
         if (revealsControls(event.getKeyCode()) && playerView.getUseController()
@@ -170,11 +170,7 @@ final class NativePlayerControls {
     void showError() {
         failed = true;
         dismiss();
-        bar.setVisibility(View.VISIBLE);
-        audio.setEnabled(false);
-        subtitles.setEnabled(false);
-        quality.setEnabled(false);
-        picture.setEnabled(false);
-        activity.findViewById(R.id.native_mute).setEnabled(false);
+        // The failure panel has its own buttons; nothing up here works without a picture.
+        bar.setVisibility(View.GONE);
     }
 }

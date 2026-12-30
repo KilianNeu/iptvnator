@@ -69,6 +69,8 @@ public final class NativePlayerActivity extends Activity {
     private boolean hls;
     private boolean autoplay = true;
     private boolean failed;
+    private String failureDetail;
+    private String externalUrl;
     private boolean ended;
     private boolean started;
     private boolean positionVerified;
@@ -124,6 +126,7 @@ public final class NativePlayerActivity extends Activity {
             started = savedState.getBoolean("started");
             played = savedState.getLong("played");
             failed = savedState.getBoolean("failed");
+            failureDetail = savedState.getString("failureDetail");
             hls = savedState.getBoolean("hls", hls);
             autoplay = savedState.getBoolean("playWhenReady");
             seedCaptions = savedState.getBoolean("seedCaptions", seedCaptions);
@@ -187,6 +190,8 @@ public final class NativePlayerActivity extends Activity {
             });
         }
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(this)
+            // A decoder that refuses to start hands over to the next one for the format.
+            .setEnableDecoderFallback(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
         player = new ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(mediaSources)
@@ -220,6 +225,7 @@ public final class NativePlayerActivity extends Activity {
                 if (hasUnsupportedTrack(tracks, C.TRACK_TYPE_VIDEO)
                     || hasUnsupportedTrack(tracks, C.TRACK_TYPE_AUDIO)) {
                     failed = true;
+                    failureDetail = NativePlaybackFailure.describe(null, tracks);
                     player.stop();
                     showError();
                     return;
@@ -259,6 +265,7 @@ public final class NativePlayerActivity extends Activity {
                     finish();
                     return;
                 }
+                failureDetail = NativePlaybackFailure.describe(error, player.getCurrentTracks());
                 showError();
             }
         });
@@ -395,10 +402,22 @@ public final class NativePlayerActivity extends Activity {
     }
 
     private void showError() {
-        view.setCustomErrorMessage(getString(R.string.native_playback_failed));
         view.setUseController(false);
         controls.showError();
         releaseMediaSession();
+        NativePlaybackFailure.show(this, failureDetail,
+            getIntent().getBooleanExtra("shareable", false), this::openExternally);
+    }
+
+    private void openExternally(String packageName) {
+        // Many providers allow one connection at a time: let go of ours first.
+        OkHttpClient client = httpClient;
+        if (client != null) new Thread(() -> client.connectionPool().evictAll()).start();
+        String url = stream.toString();
+        if (!ExternalPlayer.openAt(this, url, getIntent().getStringExtra("title"), packageName, position)) return;
+        externalUrl = url;
+        failed = false;
+        finish();
     }
 
     private void releaseMediaSession() {
@@ -454,6 +473,7 @@ public final class NativePlayerActivity extends Activity {
         outState.putBoolean("started", started);
         outState.putLong("played", playedMs());
         outState.putBoolean("failed", failed);
+        outState.putString("failureDetail", failureDetail);
         outState.putBoolean("hls", hls);
         outState.putBoolean("playWhenReady", autoplay);
         outState.putBoolean("seedCaptions", seedCaptions);
@@ -538,7 +558,8 @@ public final class NativePlayerActivity extends Activity {
             .putExtra("position", savePosition ? position : 0)
             .putExtra("duration", savePosition ? duration : 0)
             .putExtra("played", playedMs()).putExtra("started", started)
-            .putExtra("ended", completed || (live && ended)).putExtra("failed", failed);
+            .putExtra("ended", completed || (live && ended)).putExtra("failed", failed)
+            .putExtra("externalUrl", externalUrl);
     }
 
     private long playedMs() {

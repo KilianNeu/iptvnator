@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="no_external_player">Keine Videoplayer-App gefunden. Bitte VLC installieren.</string>
+    <string name="external_prompt_title">In einem anderen Player öffnen?</string>
+    <string name="external_prompt_title_error">Dieser Stream läuft hier nicht</string>
+    <string name="external_prompt_message">%1$s\n\nDer eingebaute Player unterstützt dieses Format nicht. In einem installierten Videoplayer (VLC, …) öffnen?</string>
+    <string name="external_prompt_open">In einem Player öffnen</string>
+    <string name="external_prompt_cancel">Abbrechen</string>
+    <string name="native_playback_failed">Der eingebaute Player kann diesen Stream nicht abspielen.</string>
+    <string name="native_playback_open_with">Mit %1$s öffnen</string>
+    <string name="native_playback_mute">Ton aus</string>
+    <string name="native_playback_unmute">Ton an</string>
+    <string name="native_playback_back">Zurück</string>
+    <string name="native_playback_audio">Tonspur</string>
+    <string name="native_playback_subtitles">Untertitel</string>
+    <string name="native_playback_quality">Qualität</string>
+    <string name="native_playback_picture">Bild</string>
+    <string name="native_playback_original">Original</string>
+    <string name="native_playback_subtitles_on">Untertitel: an</string>
+    <string name="native_playback_subtitles_off">Untertitel: aus</string>
+    <string name="native_playback_picture_description">Bild: %1$s</string>
+    <string-array name="native_picture_modes">
+        <item>Einpassen</item>
+        <item>Zoom (beschnitten)</item>
+        <item>Strecken</item>
+        <item>16:9</item>
+        <item>4:3</item>
+    </string-array>
+</resources>

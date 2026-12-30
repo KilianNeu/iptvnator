@@ -164,6 +164,8 @@ export function createAndroidNativePlaybackMessage(options: {
         id,
         {
             url: playback.streamUrl,
+            // Named in another player when this one cannot read the stream.
+            title: playback.title,
             hls: isHlsManifest(
                 decodeURIComponent(new URL(playback.streamUrl).pathname),
                 extension

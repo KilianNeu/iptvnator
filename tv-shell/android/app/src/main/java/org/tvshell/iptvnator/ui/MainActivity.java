@@ -993,10 +993,16 @@ public class MainActivity extends ComponentActivity {
         if (externalDialog != null) externalDialog.dismiss();
         hideCustomView();
         startActivityForResult(intent.putExtra("requestId", id)
+            .putExtra("shareable", canShareStream(intent.getStringExtra("url")))
             .putExtra("checkpointContent", nativePlaybackContent), NATIVE_PLAYBACK_REQUEST);
     }
 
     private void replyToNativePlayback(String id, Intent result) {
+        String external = result == null ? null : result.getStringExtra("externalUrl");
+        if (external != null) {
+            js("window.__tvShell&&window.__tvShell.externalOpened&&window.__tvShell.externalOpened("
+                + JSONObject.quote(external) + ")");
+        }
         String data = result == null ? "null" : "{positionMs:" + result.getLongExtra("position", 0)
             + ",durationMs:" + result.getLongExtra("duration", 0)
             + ",playedMs:" + result.getLongExtra("played", 0)

@@ -67,6 +67,11 @@ android {
         assets.srcDir ffmpegOutput.map { it.dir('assets') }
     }
 
+    lint {
+        // German covers the player screens only; the rest falls back to English.
+        disable 'MissingTranslation'
+    }
+
     packaging {
         resources {
             excludes += ['META-INF/LICENSE*', 'META-INF/NOTICE*']

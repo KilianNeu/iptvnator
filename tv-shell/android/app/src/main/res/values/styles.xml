@@ -50,4 +50,12 @@
         <item name="android:textAllCaps">false</item>
         <item name="android:textColor">@color/native_action_text</item>
     </style>
+
+    <style name="NativeFailureAction" parent="NativePlayerAction">
+        <item name="android:background">@drawable/native_failure_action</item>
+        <item name="android:paddingStart">24dp</item>
+        <item name="android:paddingEnd">24dp</item>
+        <item name="android:textColor">@color/native_failure_text</item>
+        <item name="android:textSize">18sp</item>
+    </style>
 </resources>

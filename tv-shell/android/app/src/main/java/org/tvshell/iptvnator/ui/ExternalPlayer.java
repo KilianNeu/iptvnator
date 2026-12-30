@@ -106,7 +106,18 @@ public final class ExternalPlayer {
 
     /** @return true when a player was launched. */
     public static boolean open(Context context, String url, String title, String preferredPackage) {
+        return openAt(context, url, title, preferredPackage, 0);
+    }
+
+    /** Starts at a position for players that understand it (VLC, MX Player). */
+    static boolean openAt(Context context, String url, String title, String preferredPackage, long positionMs) {
         Intent intent = viewIntent(url, title == null ? "" : title);
+        if (positionMs > 0) {
+            boolean vlc = "org.videolan.vlc".equals(preferredPackage);
+            // VLC reads a long, MX Player an int; the other type would be ignored.
+            if (vlc) intent.putExtra("position", positionMs).putExtra("from_start", false);
+            else intent.putExtra("position", (int) Math.min(positionMs, Integer.MAX_VALUE));
+        }
         if (preferredPackage != null && !preferredPackage.isEmpty()) intent.setPackage(preferredPackage);
         try {
             context.startActivity(intent);
