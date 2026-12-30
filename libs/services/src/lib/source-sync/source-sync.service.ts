@@ -11,6 +11,7 @@ import { NotificationService } from '../notifications/notification.service';
 import { NgxIndexedDBService } from 'ngx-indexed-db';
 import { Subject } from 'rxjs';
 import {
+    type SourceInventory,
     type SourceServerRequest,
     type SourceServerResponse,
 } from '@iptvnator/shared/interfaces';
@@ -34,6 +35,7 @@ import { SyncedPlaylistStore } from './synced-playlist-store';
 import { materializeSource } from './source-materializer';
 import { migrateLegacyPlaylistActivity } from './legacy-playlist-activity';
 import { recoverPendingStatelessBackend } from './pending-source-discovery';
+import { uploadLocalLibraryOnce } from './tv-home-library';
 import { SourceCleanupQueue } from './source-cleanup-queue';
 import type { SyncedSource } from './source-inventory-reconciliation';
 import { retireFavoriteSourceContext } from '../favorites-sync/favorites-source-contexts';
@@ -219,6 +221,12 @@ export class SourceSyncService {
                         !!probe.body.capabilities?.includes(
                             'browser-pairing-v1'
                         );
+                    await uploadLocalLibraryOnce(this.connection!, async () => {
+                        const { body } = await this.request({
+                            operation: 'list',
+                        });
+                        return !(body as SourceInventory).entries.length;
+                    });
                     const response = await this.request({
                         operation: 'list',
                         revision: this.store!.pendingSources.size

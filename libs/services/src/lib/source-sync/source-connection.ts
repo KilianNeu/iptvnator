@@ -7,6 +7,8 @@ import {
     type ServerInstanceInfo,
 } from '@iptvnator/shared/interfaces';
 
+import { resumeHomeServer } from './tv-home-library';
+
 export { CONNECTION_KEY, DISABLED_KEY };
 const INCOMPATIBLE = 'SOURCE_SYNC.INCOMPATIBLE';
 const OFFLINE = 'SOURCE_SYNC.OFFLINE';
@@ -163,6 +165,10 @@ export async function prepareSourceConnection(
                 return;
             }
         }
+        resumeHomeServer(
+            parseSourceConnection,
+            (server) => !!readBrowserSourceToken(server)
+        );
         const saved = localStorage.getItem(CONNECTION_KEY);
         if (saved) {
             selected = parseSourceConnection(saved);

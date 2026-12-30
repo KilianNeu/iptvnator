@@ -18,6 +18,9 @@ export interface CollectionContentTypeState {
     readonly hasMovies: Signal<boolean>;
     readonly hasSeries: Signal<boolean>;
     readonly availableTypes: Signal<CollectionContentType[]>;
+    /** The tabs in their order; on the TV films and series always have one. */
+    readonly tabs: Signal<CollectionContentType[]>;
+    readonly tabLabels: Record<CollectionContentType, string>;
     readonly showToggle: Signal<boolean>;
     readonly currentTypeItems: Signal<UnifiedCollectionItem[]>;
     readonly currentTypeLabelKey: Signal<string>;
@@ -26,12 +29,23 @@ export interface CollectionContentTypeState {
     autoSelect(): void;
 }
 
+const COLLECTION_TAB_LABELS: Record<CollectionContentType, string> = {
+    live: 'PORTALS.LIVE_TV',
+    movie: 'PORTALS.MOVIES',
+    series: 'PORTALS.SERIES',
+};
+
+/** On the TV films and series are what one comes back for; channels follow. */
+const filmsFirst = () => '__tvShell' in globalThis;
+
 export function createCollectionContentTypeState(
     allItems: Signal<readonly UnifiedCollectionItem[]>,
-    initialType: CollectionContentType,
+    storedType: CollectionContentType | undefined,
     favoriteFolders?: { enabled: Signal<boolean>; hasFolders: () => boolean }
 ): CollectionContentTypeState {
-    const selected = signal<CollectionContentType>(initialType);
+    const selected = signal<CollectionContentType>(
+        storedType ?? (filmsFirst() ? 'movie' : 'live')
+    );
     let explicitlySelectedLive = false;
     const itemsOfType = (contentType: CollectionContentType) =>
         computed(() =>
@@ -51,7 +65,16 @@ export function createCollectionContentTypeState(
         if (hasLive()) types.push('live');
         if (hasMovies()) types.push('movie');
         if (hasSeries()) types.push('series');
-        return types;
+        return filmsFirst() ? byFilmsFirst(types) : types;
+    });
+    const tabs = computed(() => {
+        const types = availableTypes();
+        const live = types.includes('live') || favoriteFolders?.enabled();
+        if (filmsFirst())
+            return types.length || live
+                ? byFilmsFirst(['movie', 'series', ...(live ? LIVE : [])])
+                : [];
+        return [...(live ? LIVE : []), ...types.filter((t) => t !== 'live')];
     });
 
     const currentTypeItems = computed(() => {
@@ -66,14 +89,7 @@ export function createCollectionContentTypeState(
     });
 
     const currentTypeLabelKey = computed(() => {
-        switch (selected()) {
-            case 'live':
-                return 'PORTALS.LIVE_TV';
-            case 'movie':
-                return 'PORTALS.MOVIES';
-            case 'series':
-                return 'PORTALS.SERIES';
-        }
+        return COLLECTION_TAB_LABELS[selected()];
     });
 
     return {
@@ -85,9 +101,10 @@ export function createCollectionContentTypeState(
         hasMovies,
         hasSeries,
         availableTypes,
+        tabs,
+        tabLabels: COLLECTION_TAB_LABELS,
         showToggle: computed(() => {
-            const canOfferEmptyLive = !hasLive() && favoriteFolders?.enabled();
-            return availableTypes().length + Number(!!canOfferEmptyLive) > 1;
+            return tabs().length > 1;
         }),
         currentTypeItems,
         currentTypeLabelKey,
@@ -114,4 +131,13 @@ export function createCollectionContentTypeState(
             }
         },
     };
+}
+
+const LIVE: readonly CollectionContentType[] = ['live'];
+const ORDER: readonly CollectionContentType[] = ['movie', 'series', 'live'];
+
+function byFilmsFirst(
+    types: readonly CollectionContentType[]
+): CollectionContentType[] {
+    return ORDER.filter((type) => types.includes(type));
 }

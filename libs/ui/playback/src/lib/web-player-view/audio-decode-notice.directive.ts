@@ -2,6 +2,7 @@ import { DestroyRef, Directive, ElementRef, inject } from '@angular/core';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { AudioDecodeWatch } from './audio-decode-watch';
+import { WEB_PLAYER_ANDROID_AUDIO_MOVE } from './android-tv-auto-playback';
 import { WEB_PLAYER_EMBEDDED_MPV_MOVE } from './web-player-embedded-mpv-move';
 
 /**
@@ -23,6 +24,9 @@ export class AudioDecodeNoticeDirective {
     private readonly embeddedMpvMove = inject(WEB_PLAYER_EMBEDDED_MPV_MOVE, {
         optional: true,
     });
+    private readonly androidMove = inject(WEB_PLAYER_ANDROID_AUDIO_MOVE, {
+        optional: true,
+    });
     private readonly host =
         inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     private notice: AbortController | null = null;
@@ -30,7 +34,11 @@ export class AudioDecodeNoticeDirective {
     constructor() {
         const watch = new AudioDecodeWatch(
             this.host,
-            () => void this.notify(this.beginNotice()),
+            () => {
+                const video = this.host.querySelector('video');
+                if (!this.androidMove?.(video?.currentTime ?? 0))
+                    void this.notify(this.beginNotice());
+            },
             () => this.endNotice()
         );
         inject(DestroyRef).onDestroy(() => {

@@ -11,10 +11,15 @@ import {
     WEB_PLAYER_EMBEDDED_MPV_MOVE,
     type WebPlayerEmbeddedMpvMove,
 } from './web-player-embedded-mpv-move';
+import {
+    WEB_PLAYER_ANDROID_AUDIO_MOVE,
+    createAndroidAudioMove,
+    type AndroidAudioMoveHost,
+} from './android-tv-auto-playback';
 import { resolveWebPlayerSharedControls } from './web-player-shared-controls';
 
 /** What the view's providers read from the mounted view. */
-export interface WebPlayerViewProviderHost {
+export interface WebPlayerViewProviderHost extends AndroidAudioMoveHost {
     readonly androidMenu: AndroidPlaybackActions;
     readonly embeddedMpvMove: WebPlayerEmbeddedMpvMove;
     readonly resolvedPlayback: Signal<ResolvedPortalPlayback>;
@@ -42,6 +47,10 @@ export function provideWebPlayerView(
             const view = host();
             return () => view.resolvedPlayback();
         }),
+        {
+            provide: WEB_PLAYER_ANDROID_AUDIO_MOVE,
+            useFactory: () => createAndroidAudioMove(host()),
+        },
         {
             provide: WEB_PLAYER_EMBEDDED_MPV_MOVE,
             useFactory: () => host().embeddedMpvMove,

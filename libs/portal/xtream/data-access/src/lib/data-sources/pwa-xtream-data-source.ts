@@ -58,7 +58,7 @@ import {
     normalizeCollectionIdentity,
 } from './pwa-collection-identity';
 import { clearPlaylistPlaybackPositions } from './pwa-playback-position-storage';
-import { loadKidsTitles } from './kids-catalog';
+import { loadKidsTitles, withSpokenGroups } from './kids-catalog';
 import { PwaCollectionStorage } from './pwa-collection-storage';
 import { PwaCollectionCatalog } from './pwa-collection-catalog';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
@@ -407,7 +407,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         this.parentalLock.kids?.note(
             playlistId,
             dbCategoryType(type),
-            categories
+            withSpokenGroups(categories)
         );
         const groups = ratings.loadKidsGroups();
         if (this.parentalLock.kidsOnly?.()) await groups;

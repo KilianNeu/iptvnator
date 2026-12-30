@@ -110,6 +110,7 @@ public class MainActivity extends ComponentActivity {
     private NativePlaybackCheckpoints nativePlaybackCheckpoints;
     private boolean nativePlaybackDocumentCurrent;
     private Runnable pendingNativePlaybackResult;
+    final TrailerReturn trailerReturn = new TrailerReturn(this);
     private final WebFileChooser fileChooser = new WebFileChooser(this);
     private HostedPairingFlow pairing;
     private LibraryQrScanner libraryQrScanner;
@@ -1066,7 +1067,10 @@ public class MainActivity extends ComponentActivity {
             toast(getString(R.string.no_stream_to_open));
             return;
         }
-        ExternalPlayer.open(this, url.trim(), title, prefs.externalPlayerPackage());
+        if (ExternalPlayer.open(this, url.trim(), title, prefs.externalPlayerPackage())) {
+            js("window.__tvShell&&window.__tvShell.externalOpened&&window.__tvShell.externalOpened("
+                + JSONObject.quote(url.trim()) + ")");
+        }
     }
 
     private boolean canShareStream(String candidate) {
@@ -1358,12 +1362,14 @@ public class MainActivity extends ComponentActivity {
         super.onResume();
         acceptSettingsPairing(getIntent());
         resumed = true;
+        trailerReturn.cancel();
         updatePresentation();
         if (webView == null) {
             if (!webViewUnavailable) recreate(); // the renderer died while we were in the background
             return;
         }
         webView.onResume();
+        js("window.__tvShellYoutube=" + YoutubeApp.installed(getPackageManager())); // may be new
         js("window.__tvShell && typeof window.__tvShell.setForeground === 'function' && window.__tvShell.setForeground(true)");
         updateNativePlaybackAvailability();
         deliverNativePlaybackResult();
@@ -1476,6 +1482,7 @@ public class MainActivity extends ComponentActivity {
 
     @Override
     protected void onDestroy() {
+        trailerReturn.cancel();
         fileChooser.cancel();
         if (serverInspection != null) serverInspection.cancel();
         if (isFinishing()) accessFlow.cancel();

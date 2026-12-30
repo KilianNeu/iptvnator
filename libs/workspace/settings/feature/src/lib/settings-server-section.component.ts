@@ -7,7 +7,10 @@ import {
 import { matchesServerAddress, serverAddressControl } from './server-address';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import {
+    ParentalLockService,
+    RuntimeCapabilitiesService,
+} from '@iptvnator/services';
 import {
     disconnectAndroidHostedLibrary,
     getAndroidLibraryControls,
@@ -77,6 +80,7 @@ import {
 })
 export class SettingsServerSectionComponent {
     private readonly dialog = inject(MatDialog);
+    private readonly lock = inject(ParentalLockService);
     readonly guides = SERVER_GUIDES;
     readonly sync = inject(SourceSyncService);
     readonly supportsHosting = inject(RuntimeCapabilitiesService)
@@ -347,6 +351,8 @@ export class SettingsServerSectionComponent {
     }
 
     async disconnect(): Promise<void> {
+        // The local library has no profiles: a kids profile must not get there.
+        if (this.lock.forced() && !(await this.lock.confirmPin())) return;
         this.busy.set(true);
         try {
             if (window.electron?.sourceSyncDisconnect)

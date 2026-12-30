@@ -293,4 +293,21 @@ describe('PlaybackHistoryGate', () => {
         expect(healthy).toHaveBeenCalledTimes(1);
         consoleError.mockRestore();
     });
+
+    it('commits the film an Android shell handed to another app', () => {
+        const older = jest.fn();
+        const film = jest.fn();
+        gate.defer({ streamUrls: ['http://stream/old'] }, older);
+        gate.defer({ streamUrls: ['http://stream/film'] }, film);
+
+        // The shell may have rewritten the address for the player.
+        window.dispatchEvent(
+            new CustomEvent('iptvnator:external-opened', {
+                detail: { url: 'http://proxy/film' },
+            })
+        );
+
+        expect(film).toHaveBeenCalledTimes(1);
+        expect(older).not.toHaveBeenCalled();
+    });
 });

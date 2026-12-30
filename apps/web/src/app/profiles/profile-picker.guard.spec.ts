@@ -17,6 +17,7 @@ import {
 } from '@iptvnator/workspace/runtime/data-access';
 import {
     PROFILES_GUARD_TIMEOUT_MS,
+    PROFILES_GUARD_TV_TIMEOUT_MS,
     profilePickerGuard,
     profilePickerRouteGuard,
 } from './profile-picker.guard';
@@ -223,6 +224,44 @@ describe('profilePickerGuard', () => {
         await jest.advanceTimersByTimeAsync(0);
         // A late list must not switch to a saved profile without its PIN.
         expect(fake.runtime.holdDefault).toHaveBeenCalled();
+    });
+
+    describe('on the TV', () => {
+        beforeEach(() =>
+            document.documentElement.classList.add('android-tv-shell')
+        );
+        afterEach(() =>
+            document.documentElement.classList.remove('android-tv-shell')
+        );
+
+        it('waits for a slow server and asks again while the network wakes up', async () => {
+            jest.useFakeTimers();
+            const { run, fake, target } = setup();
+            fake.state.set('offline');
+            const recheck = jest.fn(async () => {
+                if (recheck.mock.calls.length === 3) fake.state.set('ready');
+            });
+            Object.assign(fake.runtime, { recheck });
+            const result = run();
+            await jest.advanceTimersByTimeAsync(3500);
+            expect(target(await result)).toBe(
+                '/profile-picker?returnUrl=%2Fworkspace%2Fdashboard'
+            );
+        });
+
+        it('lets the user in when the server stays away', async () => {
+            jest.useFakeTimers();
+            const { run, fake } = setup();
+            fake.state.set('offline');
+            Object.assign(fake.runtime, {
+                recheck: jest.fn(async () => undefined),
+            });
+            const result = run();
+            await jest.advanceTimersByTimeAsync(
+                PROFILES_GUARD_TV_TIMEOUT_MS + 1
+            );
+            await expect(result).resolves.toBe(true);
+        });
     });
 
     it('does not apply a late startup scope after letting the workspace open', async () => {

@@ -250,19 +250,9 @@
                     (change)="onContentTypeChange($event.value)"
                     hideSingleSelectionIndicator
                 >
-                    @if (hasLive() || enableFavoriteFolders()) {
-                        <mat-button-toggle value="live">
-                            {{ 'PORTALS.LIVE_TV' | translate }}
-                        </mat-button-toggle>
-                    }
-                    @if (hasMovies()) {
-                        <mat-button-toggle value="movie">
-                            {{ 'PORTALS.MOVIES' | translate }}
-                        </mat-button-toggle>
-                    }
-                    @if (hasSeries()) {
-                        <mat-button-toggle value="series">
-                            {{ 'PORTALS.SERIES' | translate }}
+                    @for (type of contentType.tabs(); track type) {
+                        <mat-button-toggle [value]="type" [attr.value]="type">
+                            {{ contentType.tabLabels[type] | translate }}
                         </mat-button-toggle>
                     }
                     @if (showWatchedTab()) {
@@ -449,7 +439,7 @@
                     }
                 }
                 @case ('movie') {
-                    @if (hasMovies()) {
+                    @if (contentType.tabs().includes('movie')) {
                         <app-unified-grid-tab
                             [items]="movieItems()"
                             [mode]="mode()"
@@ -466,7 +456,7 @@
                     }
                 }
                 @case ('series') {
-                    @if (hasSeries()) {
+                    @if (contentType.tabs().includes('series')) {
                         <app-unified-grid-tab
                             [items]="seriesItems()"
                             [mode]="mode()"

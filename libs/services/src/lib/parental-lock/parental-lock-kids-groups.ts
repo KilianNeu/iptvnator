@@ -22,6 +22,8 @@ export function isKidsGroup(name: string, extra: readonly string[]): boolean {
 interface NamedCategory {
     readonly category_id?: string | number;
     readonly category_name?: string;
+    /** Known to be dubbed in the household's language. */
+    readonly spoken?: boolean;
 }
 
 /** What the home server knows about the German ratings of titles. */
@@ -62,25 +64,30 @@ export class ParentalLockKidsGroups {
                 key,
                 new Set(
                     rows
-                        .filter((row) =>
-                            isKidsGroup(row.category_name ?? '', extra)
+                        .filter(
+                            (row) =>
+                                isUnderstood(row, rows) &&
+                                isKidsGroup(row.category_name ?? '', extra)
                         )
                         .map((row) => canonicalId(row.category_id))
                 ),
             ])
         );
     });
-    private readonly adult = computed(
+    /** Withheld whatever a title in there is rated. */
+    private readonly closed = computed(
         () =>
             new Map(
                 Array.from(this.names(), ([key, rows]) => [
                     key,
                     new Set(
                         rows
-                            .filter((row) =>
-                                ADULT.test(
-                                    (row.category_name ?? '').toUpperCase()
-                                )
+                            .filter(
+                                (row) =>
+                                    !isUnderstood(row, rows) ||
+                                    ADULT.test(
+                                        (row.category_name ?? '').toUpperCase()
+                                    )
                             )
                             .map((row) => canonicalId(row.category_id))
                     ),
@@ -136,7 +143,7 @@ export class ParentalLockKidsGroups {
         if (known && id > 0) {
             if (known.blocked.has(id)) return false;
             if (known.allowed.has(id))
-                return !this.adult()
+                return !this.closed()
                     .get(`${playlistId}:${type}`)
                     ?.has(canonicalId(title.category_id));
         }
@@ -146,6 +153,17 @@ export class ParentalLockKidsGroups {
     allowsName(name: string): boolean {
         return isKidsGroup(name, this.extra());
     }
+}
+
+/**
+ * Children cannot follow a foreign dub: where the provider marks groups in the
+ * household's language, only those count.
+ */
+function isUnderstood(
+    row: NamedCategory,
+    rows: readonly NamedCategory[]
+): boolean {
+    return row.spoken === true || !rows.some((other) => other.spoken);
 }
 
 /** Providers write `"001"` where the routes and locks have `1`. */

@@ -41,9 +41,15 @@ export class AndroidTvPlayback {
     private readonly window = inject(DOCUMENT)
         .defaultView as AndroidPlaybackWindow | null;
     private readonly injector = inject(Injector);
-    private readonly parentalLock = this.window?.TvShell?.postMessage
-        ? inject(ParentalLockService)
-        : null;
+    /**
+     * The native player cannot ask for a PIN, so a lock keeps playback in the
+     * page. The TV shell only ever opens what the lock has already let through,
+     * and needs the native player for sound the page cannot decode.
+     */
+    private readonly parentalLock =
+        this.window?.TvShell?.postMessage && !('__tvShell' in this.window)
+            ? inject(ParentalLockService)
+            : null;
     private readonly session = signal<AndroidPlaybackSession | null>(null);
     private readonly webRetry = new AndroidWebPlaybackRetry();
     private readonly profile = new AndroidPlaybackProfile(

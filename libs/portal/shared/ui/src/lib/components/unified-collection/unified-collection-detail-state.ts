@@ -1,5 +1,4 @@
 import { currentPersonalNavigationState } from '@iptvnator/services/profiles';
-import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
 import {
     computed,
     effect,
@@ -19,6 +18,7 @@ import {
     clearNavigationStateKeys,
     CollectionContentType,
     getOpenCollectionDetailItemState,
+    isCollectionItemClosed,
     OPEN_COLLECTION_DETAIL_STATE_KEY,
     SeriesResumeTarget,
     UnifiedCollectionItem,
@@ -112,7 +112,7 @@ export function createCollectionDetailState(options: {
         );
 
     const canOpen = (candidate: UnifiedCollectionItem): boolean =>
-        !isCatalogUnavailable(candidate) &&
+        !isCollectionItemClosed(candidate) &&
         Boolean(options.detailTemplate()) &&
         candidate.contentType !== 'live' &&
         (candidate.sourceType === 'xtream' ||
@@ -123,7 +123,7 @@ export function createCollectionDetailState(options: {
         next: UnifiedCollectionItem,
         nextSeriesResume?: SeriesResumeTarget | null
     ): void => {
-        if (isCatalogUnavailable(next)) return;
+        if (isCollectionItemClosed(next)) return;
         options.onOpen(next.contentType);
         item.set(next);
         seriesResume.set(nextSeriesResume ?? null);

@@ -17,6 +17,7 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DialogService } from '@iptvnator/ui/components';
+import { ParentalLockService } from '@iptvnator/services';
 import {
     changeSourceLibrary,
     countLocalSources,
@@ -80,6 +81,7 @@ export class SettingsLibrarySwitcherComponent {
     readonly localSelected = output<void>();
     protected readonly sync = inject(SourceSyncService);
     private readonly dialog = inject(DialogService);
+    private readonly lock = inject(ParentalLockService);
     private readonly translate = inject(TranslateService);
     private readonly address =
         viewChild<ElementRef<HTMLInputElement>>('address');
@@ -220,6 +222,8 @@ export class SettingsLibrarySwitcherComponent {
 
     private async apply(change: SourceLibraryChange) {
         if (this.busy()) return;
+        // A kids profile stays on the server that knows it is one.
+        if (this.lock.forced() && !(await this.lock.confirmPin())) return;
         this.busy.set(true);
         this.message.set('');
         const { previous, action, apiUrl } = change;

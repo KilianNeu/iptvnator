@@ -2,7 +2,6 @@ import {
     EpgPreferencesService,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
-import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
 import { NgTemplateOutlet } from '@angular/common';
 import {
     AfterContentInit,
@@ -38,6 +37,7 @@ import {
 import {
     CollectionScope,
     clearNavigationStateKeys,
+    isCollectionItemClosed,
     CollectionContentType,
     LiveLayoutSidebarStateService,
     OPEN_LIVE_COLLECTION_ITEM_STATE_KEY,
@@ -153,9 +153,9 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly skeletonCards = Array.from({ length: 8 }, (_, i) => i);
     readonly pendingAutoOpenLiveItem = signal(currentLiveCollectionItemState());
 
-    private readonly contentType = createCollectionContentTypeState(
+    protected readonly contentType = createCollectionContentTypeState(
         this.allItems,
-        this.viewStateHistory.current()?.selectedContentType ?? 'live',
+        this.viewStateHistory.current()?.selectedContentType,
         {
             enabled: this.enableFavoriteFolders,
             hasFolders: () => this.folderView.folders().length > 0,
@@ -374,7 +374,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     }
 
     onGridItemSelected(item: UnifiedCollectionItem): void {
-        if (isCatalogUnavailable(item)) return;
+        if (isCollectionItemClosed(item)) return;
         this.viewStateSync.commitCurrent();
         if (this.showWatchedTab() || this.alternateContent())
             this.rememberScroll();

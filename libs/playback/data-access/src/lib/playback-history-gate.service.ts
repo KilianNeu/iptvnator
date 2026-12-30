@@ -68,6 +68,11 @@ export class PlaybackHistoryGate {
         // the app-wide external-playback service so the gate stays off the
         // initial bundle: it is created by the first deferred write, which
         // always precedes the launch it waits for.
+        window.addEventListener('iptvnator:external-opened', (event) =>
+            this.confirmHandoff(
+                (event as CustomEvent<{ url?: string }>).detail?.url
+            )
+        );
         const launching = new Set<string>();
         window.electron?.onExternalPlayerSessionUpdate?.((session) => {
             if (session.restoredFromSessionId) return;
@@ -115,6 +120,20 @@ export class PlaybackHistoryGate {
         this.pending.push({ target: normalized, commit: confirmedCommit });
         if (this.pending.length > MAX_PENDING_HISTORY_WRITES) {
             this.pending.shift();
+        }
+    }
+
+    /**
+     * The Android shell opened the stream in another app (VLC), which tells
+     * nothing about it afterwards. The address may have been rewritten for
+     * the player; the newest attempt is the one that was handed over.
+     */
+    private confirmHandoff(url: string | undefined): void {
+        const before = this.pending.length;
+        if (url) this.confirm({ streamUrls: [url] });
+        if (this.pending.length === before) {
+            const newest = this.pending.pop();
+            if (newest) runCommit(newest.commit);
         }
     }
 

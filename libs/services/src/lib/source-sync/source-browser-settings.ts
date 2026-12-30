@@ -1,3 +1,4 @@
+import { keepLocalForThisSession } from './tv-home-library';
 import type {
     SavedSourceServerConnection,
     SourceServerConnection,
@@ -120,6 +121,7 @@ export function disconnectBrowserSourceConnection(
                 DISABLED_KEY,
                 saved ? JSON.stringify(current) : '1'
             );
+            keepLocalForThisSession();
         }
         localStorage.removeItem(CONNECTION_KEY);
         const discarded = current ?? expected;

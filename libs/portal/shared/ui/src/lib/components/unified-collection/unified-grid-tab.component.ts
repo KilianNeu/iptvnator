@@ -10,6 +10,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import {
     CollectionContentType,
     UnifiedCollectionItem,
+    isCollectionItemClosed,
 } from '@iptvnator/portal/shared/util';
 import { CollectionItemActionsComponent } from '../collection-item-actions/collection-item-actions.component';
 import { ContentCardComponent } from '../content-card/content-card.component';
@@ -100,13 +101,14 @@ export class UnifiedGridTabComponent implements OnInit {
     });
 
     readonly isUnavailable = isCatalogUnavailable;
+    readonly isClosed = isCollectionItemClosed;
 
     ngOnInit(): void {
         void this.listsView.load();
     }
 
     onCardClick(item: UnifiedCollectionItem): void {
-        if (isCatalogUnavailable(item)) return;
+        if (isCollectionItemClosed(item)) return;
         this.itemSelected.emit(item);
     }
 

@@ -1,6 +1,7 @@
 import { AndroidPlayerMenuActions } from './android-player-menu-actions';
 import { AndroidPlayerMenuComponent } from './android-player-menu.component';
 import { AndroidTvExternalPlayback } from './android-tv-external-playback';
+import { bindAndroidTvAutoPlayback } from './android-tv-auto-playback';
 import { AndroidTvPlayback } from './android-tv-playback';
 import type { FreshLivePlaybackResolver } from './android-native-playback-request';
 import { AudioDecodeNoticeDirective } from './audio-decode-notice.directive';
@@ -400,6 +401,7 @@ export class WebPlayerViewComponent implements OnDestroy {
 
     constructor() {
         effect(() => this.activity.begin(this.playback()));
+        bindAndroidTvAutoPlayback(this);
         effect(() => {
             const session = this.externalPlayback?.activeSession() ?? null;
             untracked(() => this.externalRecovery.observe(session));

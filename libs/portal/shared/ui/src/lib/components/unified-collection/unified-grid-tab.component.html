@@ -27,7 +27,7 @@
                 [progress]="watch.progress"
                 [watchState]="watch.watchState"
                 [allowPostersOnly]="!hasActiveSearch() && !isUnavailable(item)"
-                [disabled]="isUnavailable(item)"
+                [disabled]="isClosed(item)"
                 [statusLabel]="
                     isUnavailable(item)
                         ? ((item.catalogStatus === 'missing'

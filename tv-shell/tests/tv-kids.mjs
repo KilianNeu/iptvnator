@@ -315,6 +315,14 @@ check(
     'the dashboard shows nothing of the others'
 );
 await page.screenshot({ path: '/tmp/kids-dashboard.png' });
+await open('/workspace/settings/server', 4000);
+await page.locator('[data-test-id=source-server-disconnect]').first().click();
+await pause(1500);
+check(
+    (await page.locator('[data-test-id=parental-lock-pin]').count()) === 1,
+    'the local library, which has no profiles, asks for the PIN'
+);
+await page.keyboard.press('Escape');
 await page.goto(`${APP}/profile-picker`);
 await pause(2500);
 await page.locator('[data-test-id="profile-tile-default"]').click();

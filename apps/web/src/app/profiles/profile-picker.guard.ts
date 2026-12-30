@@ -3,6 +3,7 @@ import { CanActivateFn, Router } from '@angular/router';
 import { ParentalLockService } from '@iptvnator/services';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
+    isAndroidShellRuntime,
     readActiveProfileId,
     readKidsLast,
     readProfilesStart,
@@ -18,6 +19,12 @@ import {
 
 /** Start-up never waits longer than this for the server to answer. */
 export const PROFILES_GUARD_TIMEOUT_MS = 1500;
+/**
+ * A TV stick needs several seconds for the first chunks alone, and its Wi-Fi
+ * may still be waking up. The remote is shared, so asking matters more there.
+ */
+export const PROFILES_GUARD_TV_TIMEOUT_MS = 15_000;
+const TV_RETRY_MS = 1000;
 
 /**
  * Sends the first workspace entry of a session to "Who's watching?" when the
@@ -38,7 +45,9 @@ export const profilePickerGuard: CanActivateFn = async (_route, state) => {
     let abandoned = false;
     const ask = await withTimeout(
         shouldAsk(injector, instanceId, () => abandoned),
-        PROFILES_GUARD_TIMEOUT_MS
+        isAndroidShellRuntime()
+            ? PROFILES_GUARD_TV_TIMEOUT_MS
+            : PROFILES_GUARD_TIMEOUT_MS
     );
     if (ask === null) {
         abandoned = true;
@@ -74,6 +83,14 @@ async function shouldAsk(
     try {
         const runtime = await loadProfilesRuntime(injector);
         await runtime.refresh();
+        while (
+            isAndroidShellRuntime() &&
+            runtime.state() === 'offline' &&
+            !abandoned()
+        ) {
+            await new Promise((resolve) => setTimeout(resolve, TV_RETRY_MS));
+            if (!abandoned()) await runtime.recheck();
+        }
         // The saved kids profile is restored only where a PIN can unlock it.
         await runtime.readLocalPin();
         // No verified answer (offline, refused, checking): stay on Default

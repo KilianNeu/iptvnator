@@ -75,8 +75,8 @@ final class TvShellBridge {
                 else activity.offerExternal(url, title, command.equals("onPlaybackError"));
                 break;
             case "openYoutube":
-                if (!YoutubeApp.open(activity, stringAt(args, 1)))
-                    activity.toast(activity.getString(R.string.youtube_unavailable));
+                if (YoutubeApp.open(activity, stringAt(args, 1))) activity.trailerReturn.start();
+                else activity.toast(activity.getString(R.string.youtube_unavailable));
                 break;
             case "setKeepScreenOn":
                 if (args.size() > 1 && args.get(1) instanceof Boolean) {
