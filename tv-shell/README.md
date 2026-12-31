@@ -5,6 +5,7 @@
 The Java backend is embedded in the APK for standalone use.
 The Android build shares the IPTVnator name and web interface with desktop
 and PWA builds. _[Version française](README.fr.md)._
+_[Deutsche Anleitung](ANLEITUNG.md)._
 
 ```
 APK
