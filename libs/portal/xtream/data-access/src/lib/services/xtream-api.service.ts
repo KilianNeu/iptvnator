@@ -56,15 +56,6 @@ export interface XtreamRequestOptions {
     requestId?: string;
     sessionId?: string;
     suppressErrorLog?: boolean;
-    /** Only these groups of a list; a hint for the TV shell's own backend. */
-    onlyCategories?: readonly string[];
-}
-
-/** Other backends would pass the hint on to the provider. */
-function groupHint(options?: XtreamRequestOptions): Record<string, string> {
-    return options?.onlyCategories?.length
-        ? { onlyCategories: options.onlyCategories.join(',') }
-        : {};
 }
 
 export interface XtreamVodCatalogRequestOptions extends XtreamRequestOptions {
@@ -179,10 +170,7 @@ export class XtreamApiService {
     ): Promise<XtreamLiveStream[]> {
         const response = await this.sendRequest(
             credentials,
-            {
-                action: XtreamCodeActions.GetLiveStreams,
-                ...groupHint(options),
-            },
+            { action: XtreamCodeActions.GetLiveStreams },
             options
         );
 
@@ -203,7 +191,6 @@ export class XtreamApiService {
             credentials,
             {
                 action: XtreamCodeActions.GetVodStreams,
-                ...groupHint(options),
                 ...(options?.categoryId !== undefined
                     ? { category_id: options.categoryId }
                     : {}),
@@ -244,10 +231,7 @@ export class XtreamApiService {
     ): Promise<XtreamSerieItem[]> {
         const response = await this.sendRequest(
             credentials,
-            {
-                action: XtreamCodeActions.GetSeries,
-                ...groupHint(options),
-            },
+            { action: XtreamCodeActions.GetSeries },
             options
         );
 

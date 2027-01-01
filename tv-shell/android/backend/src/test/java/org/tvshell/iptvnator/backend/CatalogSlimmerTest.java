@@ -50,42 +50,6 @@ public class CatalogSlimmerTest {
         }
     }
 
-    /** Other groups are dropped on the way, with a single request to the provider. */
-    public void testWantedGroupsOnly() throws Exception {
-        final String[] rows = {
-            "{\"num\":1,\"stream_id\":1,\"category_id\":\"1\",\"category_ids\":[1,2]}",
-            "{\"num\":2,\"stream_id\":2,\"category_id\":\"2\"}",
-            "{\"num\":3,\"stream_id\":3,\"category_id\":\"3\"}",
-            "{\"num\":4,\"stream_id\":4,\"category_id\":\"3\"}"};
-        final java.util.List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<String>();
-        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
-        server.createContext("/", exchange -> {
-            asked.add(exchange.getRequestURI().getQuery());
-            byte[] body = ("[" + String.join(",", rows) + "]").getBytes("UTF-8");
-            exchange.sendResponseHeaders(200, body.length);
-            exchange.getResponseBody().write(body);
-            exchange.close();
-        });
-        server.start();
-        try {
-            String base = "http://127.0.0.1:" + server.getAddress().getPort();
-            for (String action : new String[] {"get_vod_streams", "get_live_streams"}) {
-                asked.clear();
-                WebBackend backend = new WebBackend(new HttpFetcher(), "/api");
-                String target = WebBackendTest.register(backend, base);
-                WebBackend.Response r = backend.handle("GET", "/xtream", WebBackendTest.query("targetId", target,
-                    "action", action, "onlyCategories", "1,2,9"), null);
-                String list = "get_live_streams".equals(action) ? rows[0] + "," + rows[1]
-                    : "{\"stream_id\":1,\"category_id\":\"1\"},{\"stream_id\":2,\"category_id\":\"2\"}";
-                assertEquals(action, "{\"action\":\"" + action + "\",\"payload\":[" + list + "]}", r.bodyText());
-                assertEquals("one request", "1", String.valueOf(asked.size()));
-                assertEquals("no group in it", "false", String.valueOf(asked.get(0).contains("categor")));
-            }
-        } finally {
-            server.stop(0);
-        }
-    }
-
     /** End to end over HTTP: a list larger than the whole-body cap arrives, plain and gzipped. */
     public void testCatalogLargerThanTheBodyCap() throws Exception {
         final StringBuilder plot = new StringBuilder();

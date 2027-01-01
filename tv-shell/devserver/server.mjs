@@ -266,7 +266,7 @@ export async function handleApi(req, res, url, allowedOrigins = PROVIDER_ORIGINS
         try {
             const base = normalizeXtreamServerUrl(target);
             const apiUrl = new URL(`${base.replace(/\/+$/, '')}/player_api.php`);
-            for (const [k, v] of Object.entries(proxyParams(query, ['targetId', 'connectionTest', 'userAgent', 'onlyCategories']))) apiUrl.searchParams.set(k, v);
+            for (const [k, v] of Object.entries(proxyParams(query, ['targetId', 'connectionTest', 'userAgent']))) apiUrl.searchParams.set(k, v);
             const text = await fetchText(apiUrl.href, allowedOrigins, { headers: userAgent ? { 'User-Agent': userAgent } : {}, timeoutMs: 30000 });
             let payload;
             try {
@@ -274,9 +274,6 @@ export async function handleApi(req, res, url, allowedOrigins = PROVIDER_ORIGINS
             } catch {
                 payload = text;
             }
-            // As in the app's own backend: one list, reduced to the wanted groups.
-            const only = (query.get('onlyCategories') || '').split(',').filter(Boolean);
-            if (only.length && Array.isArray(payload)) payload = payload.filter((row) => !row.category_id || only.includes(String(row.category_id)));
             return json(res, 200, { action, payload });
         } catch (error) {
             if (connectionTest) {

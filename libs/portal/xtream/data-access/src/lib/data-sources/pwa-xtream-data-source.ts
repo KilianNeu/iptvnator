@@ -30,7 +30,6 @@ import {
 import {
     dropForeignCategories,
     dropForeignTitles,
-    onlyGermanAndEnglish,
     MdblistRatingsService,
     withGermanGroup,
     withKidsGroup,
@@ -87,7 +86,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     private readonly injector = inject(Injector);
     private readonly parentalLock = inject(ParentalLockService);
     private readonly logger = createLogger('PwaXtreamDataSource');
-    private readonly reducedCategories = new Set<string>();
     private readonly userDataStorage = inject(USER_DATA_STORAGE);
     private readonly collectionCatalog = new PwaCollectionCatalog();
     private readonly collectionStorage = new PwaCollectionStorage(
@@ -366,7 +364,8 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             type,
             ...(options?.signal ? ([{ signal: options.signal }] as const) : [])
         );
-        const categories = this.spokenCategories(cacheKey, received);
+        const categories =
+            type === 'live' ? received : dropForeignCategories(received);
         options?.signal?.throwIfAborted();
 
         // Cache in memory
@@ -374,47 +373,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         await this.noteGroups(playlistId, type, categories);
 
         return this.shownCategories(playlistId, type, categories);
-    }
-
-    /** German, English and unmarked groups on a TV; remembers whether any other went. */
-    private spokenCategories(
-        cacheKey: string,
-        received: XtreamCategory[]
-    ): XtreamCategory[] {
-        const kept = dropForeignCategories(received);
-        if (kept.length < received.length) this.reducedCategories.add(cacheKey);
-        else this.reducedCategories.delete(cacheKey);
-        return kept;
-    }
-
-    /** The groups to ask the provider for, when the TV shell leaves some out. */
-    private async wantedGroups(
-        playlistId: string,
-        credentials: XtreamCredentials,
-        type: CategoryType,
-        signal?: AbortSignal
-    ): Promise<string[] | undefined> {
-        if (!onlyGermanAndEnglish()) return undefined;
-        const cacheKey = `${playlistId}-${type}-categories`;
-        if (!this.categoryCache.has(cacheKey)) {
-            try {
-                await this.getCategories(playlistId, credentials, type, {
-                    signal,
-                });
-            } catch (error) {
-                signal?.throwIfAborted();
-                this.logger.warn('Loading the whole list', error);
-            }
-        }
-        // A server's library answers through its own backend, which has no such filter.
-        if (
-            'HostedAccessApi' in globalThis ||
-            !this.reducedCategories.has(cacheKey)
-        )
-            return undefined;
-        return this.categoryCache
-            .get(cacheKey)
-            ?.map((row) => String(row.category_id));
     }
 
     private shownCategories(
@@ -560,7 +518,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             if (!playlist) {
                 return [];
             }
-            const received = await this.apiService.getCategories(
+            categories = await this.apiService.getCategories(
                 {
                     serverUrl: playlist.serverUrl,
                     username: playlist.username,
@@ -569,7 +527,6 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                 },
                 categoryType
             );
-            categories = this.spokenCategories(cacheKey, received);
             this.categoryCache.set(cacheKey, categories);
             this.parentalLock.kids?.note(
                 playlistId,
@@ -672,31 +629,20 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
                   : 'loading-series'
         );
         options?.signal?.throwIfAborted();
-        const onlyCategories = await this.wantedGroups(
-            playlistId,
-            credentials,
-            categoryType,
-            options?.signal
-        );
-        const request = {
-            ...(options?.signal ? { signal: options.signal } : {}),
-            ...(onlyCategories ? { onlyCategories } : {}),
-        };
         const received = await this.normalizeContentItems(
             await this.apiService.getStreams(
                 credentials,
                 type,
-                ...(Object.keys(request).length ? ([request] as const) : [])
+                ...(options?.signal
+                    ? ([{ signal: options.signal }] as const)
+                    : [])
             ),
             type
         );
         options?.signal?.throwIfAborted();
         const content =
             type === 'live'
-                ? dropForeignTitles(
-                      received,
-                      this.categoryCache.get(`${playlistId}-live-categories`)
-                  )
+                ? received
                 : this.localTitles(playlistId, type, received);
 
         // Report total and progress (PWA doesn't have incremental save, so report all at once)

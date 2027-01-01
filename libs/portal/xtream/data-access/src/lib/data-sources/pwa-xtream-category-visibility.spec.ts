@@ -50,47 +50,6 @@ describe('PwaXtreamDataSource category visibility', () => {
     });
 
     it.each([
-        ['live', 'live'],
-        ['vod', 'movie'],
-        ['series', 'series'],
-    ] as const)(
-        'asks for German and English %s groups only in the TV shell',
-        async (categoryType, streamType) => {
-            apiService.getCategories.mockResolvedValue([
-                { category_id: '1', category_name: 'DE | KINO' },
-                { category_id: '2', category_name: 'FR | CINEMA' },
-                { category_id: '3', category_name: 'SPORT' },
-            ]);
-            apiService.getStreams.mockResolvedValue([
-                { stream_id: 1, series_id: 1, category_id: '1' },
-                { stream_id: 2, series_id: 2, category_id: '2' },
-            ]);
-            Reflect.set(globalThis, '__tvShell', {});
-            try {
-                const rows = await dataSource.getContent(
-                    'source',
-                    credentials,
-                    streamType
-                );
-                expect(rows).toHaveLength(1);
-                expect(apiService.getStreams).toHaveBeenCalledWith(
-                    credentials,
-                    streamType,
-                    { onlyCategories: ['1', '3'] }
-                );
-                localStorage.setItem('iptvnator.catalog.languages', 'all');
-                await dataSource.getContent('other', credentials, streamType);
-                expect(apiService.getStreams).toHaveBeenLastCalledWith(
-                    credentials,
-                    streamType
-                );
-            } finally {
-                Reflect.deleteProperty(globalThis, '__tvShell');
-            }
-        }
-    );
-
-    it.each([
         ['live', 'live', 'live', { stream_id: 1 }],
         ['vod', 'movie', 'movies', { stream_id: 1 }],
         ['series', 'series', 'series', { series_id: 1 }],

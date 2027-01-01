@@ -181,7 +181,7 @@ public class HttpFetcher {
     }
 
     Result get(String url, Map<String, String> headers, int timeoutMs, Cancellation cancellation) throws ProviderException {
-        return get(url, headers, timeoutMs, cancellation, null, null);
+        return get(url, headers, timeoutMs, cancellation, null);
     }
 
     /**
@@ -189,20 +189,14 @@ public class HttpFetcher {
      * body is null then; it holds the text when the provider did not answer with an array.
      */
     Result getCatalog(String url, Map<String, String> headers, int timeoutMs, Utf8Sink catalog) throws ProviderException {
-        return get(url, headers, timeoutMs, null, catalog, null);
-    }
-
-    /** {@link #getCatalog} for the rows of some groups only. */
-    Result getCatalog(String url, Map<String, String> headers, int timeoutMs, Utf8Sink catalog, CatalogGroups groups)
-        throws ProviderException {
-        return get(url, headers, timeoutMs, null, catalog, groups);
+        return get(url, headers, timeoutMs, null, catalog);
     }
 
     private Result get(String url, Map<String, String> headers, int timeoutMs, Cancellation cancellation,
-                       Utf8Sink catalog, CatalogGroups groups) throws ProviderException {
+                       Utf8Sink catalog) throws ProviderException {
         RequestProgress progress = new RequestProgress();
         try {
-            return fetch(url, headers, timeoutMs, progress, cancellation, catalog, groups);
+            return fetch(url, headers, timeoutMs, progress, cancellation, catalog);
         } catch (ProviderException failure) {
             if (cancellation != null) cancellation.check();
             failure.initialResponded |= progress.initialResponded;
@@ -302,7 +296,7 @@ public class HttpFetcher {
     }
 
     private Result fetch(String url, Map<String, String> headers, int timeoutMs, RequestProgress progress,
-                         Cancellation cancellation, Utf8Sink catalog, CatalogGroups groups) throws ProviderException {
+                         Cancellation cancellation, Utf8Sink catalog) throws ProviderException {
         Set<String> visited = new HashSet<String>();
         String current = url;
         for (int redirects = 0; ; redirects++) {
@@ -355,7 +349,7 @@ public class HttpFetcher {
                     EncodedBody wire = compressed ? new EncodedBody(in, declared, wireLimit) : null;
                     if (wire != null) in = gzip ? new GZIPInputStream(wire) : new InflaterInputStream(wire);
                     if (catalog != null) {
-                        String text = CatalogSlimmer.slim(new InputStreamReader(in, charsetOf(contentType)), catalog, MAX_BODY_BYTES, groups);
+                        String text = CatalogSlimmer.slim(new InputStreamReader(in, charsetOf(contentType)), catalog, MAX_BODY_BYTES);
                         if (wire != null) wire.requireComplete();
                         return new Result(status, text, contentType);
                     }

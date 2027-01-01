@@ -37,8 +37,6 @@ public class WebBackend {
     public static final int TIMEOUT_XTREAM_CATALOG_MS = 120_000;
     public static final int TIMEOUT_STALKER_MS = 15_000;
     public static final int TIMEOUT_STALKER_CREATE_LINK_MS = 30_000;
-    private static final java.util.Set<String> LISTS = new java.util.HashSet<String>(
-        java.util.Arrays.asList("get_live_streams", "get_vod_streams", "get_series"));
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final String JSON_TYPE = "application/json; charset=utf-8";
 
@@ -231,7 +229,7 @@ public class WebBackend {
         boolean connectionTest = "true".equals(query.get("connectionTest"));
         try {
             String base = PortalUrls.normalizeXtreamServerUrl(registeredUrl);
-            Map<String, String> params = proxyParams(query, "targetId", "connectionTest", "userAgent", "onlyCategories");
+            Map<String, String> params = proxyParams(query, "targetId", "connectionTest", "userAgent");
             Map<String, String> headers = new LinkedHashMap<String, String>();
             String userAgent = query.get("userAgent");
             if (userAgent != null) headers.put("User-Agent", userAgent);
@@ -239,9 +237,6 @@ public class WebBackend {
             HttpFetcher.Result result;
             if (connectionTest) {
                 result = fetcher.testConnection(requestUrl, headers, TIMEOUT_XTREAM_MS);
-            } else if (query.get("onlyCategories") != null && LISTS.contains(action)) {
-                String[] groups = query.get("onlyCategories").split(",");
-                return new Response(200, JSON_TYPE, wholeList(requestUrl, action, headers, groups));
             } else if ("get_vod_streams".equals(action) || "get_series".equals(action)) {
                 Utf8Sink catalog = new Utf8Sink();
                 catalog.append("{\"action\":\"").append(action).append("\",\"payload\":");
@@ -273,22 +268,6 @@ public class WebBackend {
             }
             return json(200, error("Bad Gateway", 502));
         }
-    }
-
-    /**
-     * One request for everything; the rows of other groups are dropped while it downloads. Asking
-     * group by group is many requests in a row, which providers can take for an attack.
-     */
-    private Utf8Sink wholeList(String url, String action, Map<String, String> headers, String[] ids)
-        throws ProviderException {
-        Utf8Sink catalog = new Utf8Sink().append("{\"action\":\"").append(action).append("\",\"payload\":[");
-        HttpFetcher.Result result = fetcher.getCatalog(url, headers, TIMEOUT_XTREAM_CATALOG_MS, catalog,
-            new CatalogGroups(ids, "get_live_streams".equals(action)));
-        if (result.body == null) return catalog.append("]}");
-        Map<String, Object> out = Json.object();
-        out.put("action", action);
-        out.put("payload", payloadOf(result.body));
-        return Utf8Sink.of(Json.write(out).getBytes(UTF8));
     }
 
     private Response stalker(Map<String, String> query) {

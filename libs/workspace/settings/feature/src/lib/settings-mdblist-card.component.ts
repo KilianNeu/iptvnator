@@ -38,7 +38,7 @@ const TEXT = {
         storage: 'The key could not be saved on this device.',
         language: 'German and English groups only',
         languageAbout:
-            'Keeps only those movie, series and channel groups. Groups without a language stay. Restart the app after a change.',
+            'Hides movie and series groups marked with another language. Groups without a language stay visible.',
     },
     de: {
         title: 'Bewertungen (MDBList)',
@@ -56,7 +56,7 @@ const TEXT = {
             'Der Schlüssel konnte auf diesem Gerät nicht gespeichert werden.',
         language: 'Nur deutsche und englische Gruppen',
         languageAbout:
-            'Behält nur diese Film-, Serien- und Sendergruppen. Gruppen ohne Sprachangabe bleiben dabei. Nach einer Änderung die App neu starten.',
+            'Blendet Film- und Seriengruppen aus, die mit einer anderen Sprache gekennzeichnet sind. Gruppen ohne Sprachangabe bleiben sichtbar.',
     },
 } satisfies Record<string, Record<CardState | string, string>>;
 
