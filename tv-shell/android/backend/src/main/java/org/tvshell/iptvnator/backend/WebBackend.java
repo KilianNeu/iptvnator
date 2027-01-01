@@ -39,9 +39,6 @@ public class WebBackend {
     public static final int TIMEOUT_STALKER_CREATE_LINK_MS = 30_000;
     private static final java.util.Set<String> LISTS = new java.util.HashSet<String>(
         java.util.Arrays.asList("get_live_streams", "get_vod_streams", "get_series"));
-    /** More groups than this, or a provider this slow: one request for the whole list is quicker. */
-    private static final int MAX_GROUP_REQUESTS = 150;
-    private static final long MAX_GROUPS_MS = 90_000;
     private static final Charset UTF8 = Charset.forName("UTF-8");
     private static final String JSON_TYPE = "application/json; charset=utf-8";
 
@@ -244,9 +241,7 @@ public class WebBackend {
                 result = fetcher.testConnection(requestUrl, headers, TIMEOUT_XTREAM_MS);
             } else if (query.get("onlyCategories") != null && LISTS.contains(action)) {
                 String[] groups = query.get("onlyCategories").split(",");
-                Utf8Sink catalog = groupByGroup(base, params, headers, groups);
-                if (catalog == null) catalog = wholeList(requestUrl, action, headers, groups);
-                return new Response(200, JSON_TYPE, catalog);
+                return new Response(200, JSON_TYPE, wholeList(requestUrl, action, headers, groups));
             } else if ("get_vod_streams".equals(action) || "get_series".equals(action)) {
                 Utf8Sink catalog = new Utf8Sink();
                 catalog.append("{\"action\":\"").append(action).append("\",\"payload\":");
@@ -280,37 +275,13 @@ public class WebBackend {
         }
     }
 
-    /** Asks for the wanted groups one by one; null when the whole list is the better way. */
-    private Utf8Sink groupByGroup(String base, Map<String, String> params, Map<String, String> headers, String[] ids)
-        throws ProviderException {
-        if (ids.length > MAX_GROUP_REQUESTS) return null;
-        String action = params.get("action");
-        CatalogGroups groups = new CatalogGroups(ids, "get_live_streams".equals(action));
-        Utf8Sink catalog = openCatalog(action);
-        long started = System.nanoTime();
-        for (int i = 0; i < ids.length; i++) {
-            Map<String, String> one = new LinkedHashMap<String, String>(params);
-            one.put("category_id", ids[i]);
-            groups.ask(ids[i]);
-            try {
-                HttpFetcher.Result result = fetcher.getCatalog(PortalUrls.withQuery(PortalUrls.xtreamApiUrl(base), one),
-                    headers, TIMEOUT_XTREAM_MS, catalog, groups);
-                // Some panels answer an empty group with nothing or an empty object.
-                if (result.body != null && !result.body.trim().matches("|\\{\\s*\\}|null|false")) return null;
-            } catch (ProviderException e) {
-                return null;
-            }
-            if (groups.askedInVain()) break;
-            long spentMs = (System.nanoTime() - started) / 1_000_000;
-            if (i >= 7 && spentMs / (i + 1) * ids.length > MAX_GROUPS_MS) return null;
-        }
-        return catalog.append("]}");
-    }
-
-    /** One request for everything; the rows of other groups are dropped while it downloads. */
+    /**
+     * One request for everything; the rows of other groups are dropped while it downloads. Asking
+     * group by group is many requests in a row, which providers can take for an attack.
+     */
     private Utf8Sink wholeList(String url, String action, Map<String, String> headers, String[] ids)
         throws ProviderException {
-        Utf8Sink catalog = openCatalog(action);
+        Utf8Sink catalog = new Utf8Sink().append("{\"action\":\"").append(action).append("\",\"payload\":[");
         HttpFetcher.Result result = fetcher.getCatalog(url, headers, TIMEOUT_XTREAM_CATALOG_MS, catalog,
             new CatalogGroups(ids, "get_live_streams".equals(action)));
         if (result.body == null) return catalog.append("]}");
@@ -318,10 +289,6 @@ public class WebBackend {
         out.put("action", action);
         out.put("payload", payloadOf(result.body));
         return Utf8Sink.of(Json.write(out).getBytes(UTF8));
-    }
-
-    private static Utf8Sink openCatalog(String action) {
-        return new Utf8Sink().append("{\"action\":\"").append(action).append("\",\"payload\":[");
     }
 
     private Response stalker(Map<String, String> query) {

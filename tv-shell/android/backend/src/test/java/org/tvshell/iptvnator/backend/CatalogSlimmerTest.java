@@ -50,7 +50,7 @@ public class CatalogSlimmerTest {
         }
     }
 
-    /** Only the wanted groups are requested; a provider that cannot do that still gives the same list. */
+    /** Other groups are dropped on the way, with a single request to the provider. */
     public void testWantedGroupsOnly() throws Exception {
         final String[] rows = {
             "{\"num\":1,\"stream_id\":1,\"category_id\":\"1\",\"category_ids\":[1,2]}",
@@ -60,38 +60,26 @@ public class CatalogSlimmerTest {
         final java.util.List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<String>();
         HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/", exchange -> {
-            String query = exchange.getRequestURI().getQuery();
-            String path = exchange.getRequestURI().getPath();
-            java.util.regex.Matcher group = java.util.regex.Pattern.compile("category_id=(\\d+)").matcher(query);
-            String id = group.find() ? group.group(1) : "all";
-            asked.add(id + (query.contains("onlyCategories") ? "!" : ""));
-            StringBuilder out = new StringBuilder();
-            for (String row : rows) {
-                boolean member = row.contains("category_id\":\"" + id) || ("2".equals(id) && row.contains("[1,2]"));
-                if ("all".equals(id) || path.startsWith("/deaf") || member) out.append(out.length() == 0 ? "" : ",").append(row);
-            }
-            boolean refuse = path.startsWith("/refuses") && !"all".equals(id);
-            byte[] body = ("9".equals(id) && !path.startsWith("/deaf") ? "" : "[" + out + "]").getBytes("UTF-8");
-            exchange.sendResponseHeaders(refuse ? 503 : 200, body.length == 0 ? -1 : body.length);
-            if (body.length > 0) exchange.getResponseBody().write(body);
+            asked.add(exchange.getRequestURI().getQuery());
+            byte[] body = ("[" + String.join(",", rows) + "]").getBytes("UTF-8");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
             exchange.close();
         });
         server.start();
         try {
             String base = "http://127.0.0.1:" + server.getAddress().getPort();
-            String[][] cases = {{"/good", "1,2,9"}, {"/deaf", "1"}, {"/refuses", "1,all"}};
-            for (String[] test : cases) {
-                for (String action : new String[] {"get_vod_streams", "get_live_streams"}) {
-                    asked.clear();
-                    WebBackend backend = new WebBackend(new HttpFetcher(), "/api");
-                    String target = WebBackendTest.register(backend, base + test[0]);
-                    WebBackend.Response r = backend.handle("GET", "/xtream", WebBackendTest.query("targetId", target,
-                        "action", action, "onlyCategories", "1,2,9"), null);
-                    String list = "get_live_streams".equals(action) ? rows[0] + "," + rows[1]
-                        : "{\"stream_id\":1,\"category_id\":\"1\"},{\"stream_id\":2,\"category_id\":\"2\"}";
-                    assertEquals(test[0] + action, "{\"action\":\"" + action + "\",\"payload\":[" + list + "]}", r.bodyText());
-                    assertEquals(test[0] + " requests", test[1], String.join(",", asked));
-                }
+            for (String action : new String[] {"get_vod_streams", "get_live_streams"}) {
+                asked.clear();
+                WebBackend backend = new WebBackend(new HttpFetcher(), "/api");
+                String target = WebBackendTest.register(backend, base);
+                WebBackend.Response r = backend.handle("GET", "/xtream", WebBackendTest.query("targetId", target,
+                    "action", action, "onlyCategories", "1,2,9"), null);
+                String list = "get_live_streams".equals(action) ? rows[0] + "," + rows[1]
+                    : "{\"stream_id\":1,\"category_id\":\"1\"},{\"stream_id\":2,\"category_id\":\"2\"}";
+                assertEquals(action, "{\"action\":\"" + action + "\",\"payload\":[" + list + "]}", r.bodyText());
+                assertEquals("one request", "1", String.valueOf(asked.size()));
+                assertEquals("no group in it", "false", String.valueOf(asked.get(0).contains("categor")));
             }
         } finally {
             server.stop(0);

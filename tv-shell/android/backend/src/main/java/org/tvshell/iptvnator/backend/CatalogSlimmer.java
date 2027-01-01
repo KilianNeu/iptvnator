@@ -44,7 +44,7 @@ final class CatalogSlimmer {
         return slim(in, out, limit, null);
     }
 
-    /** With {@code groups} only their rows, and without the array's brackets: answers follow each other. */
+    /** With {@code groups} only their rows, and without the array's brackets. */
     static String slim(Reader in, Utf8Sink out, long limit, CatalogGroups groups) throws IOException {
         return new CatalogSlimmer(in, groups).run(out, limit);
     }
@@ -56,7 +56,7 @@ final class CatalogSlimmer {
         if (c != '[') return rest(c, limit);
         StringBuilder row = new StringBuilder(2048);
         if (groups == null) out.append('[');
-        boolean first = groups == null || groups.first;
+        boolean first = true;
         while (true) {
             c = next();
             if (c == ',' || isSpace(c)) continue;
@@ -68,7 +68,6 @@ final class CatalogSlimmer {
             if (slim == null) continue;
             if (!first) out.append(',');
             first = false;
-            if (groups != null) groups.first = false;
             if (groups != null && groups.wholeRows) out.append(row);
             else Json.write(slim, out);
             if (out.length() > limit) throw new HttpFetcher.TooLargeException();

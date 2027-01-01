@@ -192,7 +192,7 @@ public class HttpFetcher {
         return get(url, headers, timeoutMs, null, catalog, null);
     }
 
-    /** {@link #getCatalog} for the rows of some groups, added to those {@code catalog} holds. */
+    /** {@link #getCatalog} for the rows of some groups only. */
     Result getCatalog(String url, Map<String, String> headers, int timeoutMs, Utf8Sink catalog, CatalogGroups groups)
         throws ProviderException {
         return get(url, headers, timeoutMs, null, catalog, groups);

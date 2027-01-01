@@ -274,7 +274,7 @@ export async function handleApi(req, res, url, allowedOrigins = PROVIDER_ORIGINS
             } catch {
                 payload = text;
             }
-            // The app asks the provider group by group; the answer is the same.
+            // As in the app's own backend: one list, reduced to the wanted groups.
             const only = (query.get('onlyCategories') || '').split(',').filter(Boolean);
             if (only.length && Array.isArray(payload)) payload = payload.filter((row) => !row.category_id || only.includes(String(row.category_id)));
             return json(res, 200, { action, payload });
