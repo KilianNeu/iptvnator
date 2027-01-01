@@ -187,3 +187,14 @@ test('rejects an upload above the serialized document limit before sending metad
         method: 'PUT', body, duplex: 'half',
     }), /Hosted request too large/);
 });
+
+test('profiles and the home server ratings go through the bridge', async () => {
+    const paths = [];
+    const fetchHosted = connect((request, reply) => {
+        paths.push(`${request.method} ${request.path}`);
+        reply({ status: 204 });
+    }, () => assert.fail('The request skipped the bridge'));
+    await fetchHosted(origin + '/api/v1/profiles');
+    await fetchHosted(origin + '/ratings/kids-titles');
+    assert.deepEqual(paths, ['GET /api/v1/profiles', 'GET /ratings/kids-titles']);
+});

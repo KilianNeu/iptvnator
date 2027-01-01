@@ -100,6 +100,16 @@ public class HostedAccessSourceRouteTest extends TestCase {
         assertResource("user-state/xtream-recent-items/" + ID, "DELETE");
     }
 
+    public void testProfilesReachTheServer() throws Exception {
+        String id = "profiles/3f2b8c1e-0000-4000-8000-000000000001";
+        for (String[] route : new String[][]{{"profiles", "GET"}, {"profiles", "POST"}, {"profiles", "PATCH"},
+                {"profiles/order", "PUT"}, {id, "PATCH"}, {id, "DELETE"}, {id + "/unlock", "POST"}})
+            assertEquals(ORIGIN + "/api/v1/" + route[0], request(route[0], route[1]).toString());
+        assertUnlisted("profiles", "DELETE");
+        assertUnlisted(id + "/unlock", "GET");
+        assertUnlisted(id + "/other", "POST");
+    }
+
     public void testEncodedSlashIsLimitedToSourceResourceParameters() throws Exception {
         assertUnlisted("app-state/view%2Fmode", "GET");
         assertUnlisted("history/sources/" + ID + "/items", "GET");

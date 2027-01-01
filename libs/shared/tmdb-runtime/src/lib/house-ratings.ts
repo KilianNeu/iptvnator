@@ -14,13 +14,17 @@ export async function houseRequest(
 ): Promise<Response | undefined> {
     const connection = sourceConnection();
     if (!connection || !connection.apiUrl.endsWith('/api')) return undefined;
-    if (connection.apiUrl === `${location.origin}/api`) return undefined;
+    // The Android app opens a server's library itself: its bridge carries the
+    // request there and adds the token, which this page never sees.
+    const bridged = 'HostedAccessApi' in window;
+    if (connection.apiUrl === `${location.origin}/api` && !bridged)
+        return undefined;
     const token = readBrowserSourceToken(connection);
-    if (!token) return undefined;
+    if (!token && !bridged) return undefined;
     return fetch(`${connection.apiUrl.slice(0, -4)}/ratings/${path}`, {
         method: body ? 'POST' : 'GET',
         headers: {
-            Authorization: `Bearer ${token}`,
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
             ...(body ? { 'Content-Type': 'application/json' } : {}),
         },
         ...(body ? { body: JSON.stringify(body) } : {}),

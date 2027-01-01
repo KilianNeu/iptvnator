@@ -85,7 +85,7 @@
 
     window.fetch = async (input, options) => {
         const url = new URL(input instanceof Request ? input.url : input, location.href);
-        if (url.origin !== location.origin || !url.pathname.startsWith('/api/')) {
+        if (url.origin !== location.origin || !/^\/(api|ratings)\//.test(url.pathname)) {
             return baseFetch(input, options);
         }
         const request = new Request(input instanceof Request ? input : url.href, options);
