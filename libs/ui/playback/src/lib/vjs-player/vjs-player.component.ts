@@ -105,7 +105,7 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
     readonly retryRequested = output<void>();
     /** HLS video this engine would play as sound only; hls.js can show it. */
     readonly hevcSegmentsFound = output<void>();
-    readonly hlsWait = new VjsHlsWaitState();
+    readonly hlsWait = new VjsHlsWaitState(() => this.retryRequested.emit());
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
 

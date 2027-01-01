@@ -1828,9 +1828,51 @@
         return best || currentVideo;
     }
 
+    /** The notice over a picture without data: OK and Up lead to its button, sideways in fullscreen too. */
+    function focusWaitNotice(active, key) {
+        var full = document.fullscreenElement;
+        var onPicture =
+            active &&
+            (active.tagName === 'VIDEO' ||
+                (full && (active === document.body || active === full)));
+        var keys = full
+            ? ['Enter', 'ArrowUp', 'ArrowLeft', 'ArrowRight']
+            : ['Enter', 'ArrowUp'];
+        if (!onPicture || keys.indexOf(key) < 0) return false;
+        var retry = (full || document).querySelector('.vjs-hls-wait button');
+        if (!retry || !isVisible(retry)) return false;
+        // The menu with the other players is part of the controls, which have faded by now.
+        revealPlayerControls(active);
+        setFocus(retry);
+        return true;
+    }
+
+    // The player bar stays while one of its controls has the focus. A remote leaves the focus
+    // where it was, so a bar nobody uses gives it back to the picture, and then fades.
+    var BAR_IDLE_MS = 4000;
+    var barTimer = null;
+    function leaveIdleBar() {
+        var active = document.activeElement;
+        var bar = active && active.closest && active.closest('.player-controls__bar,.player-controls__volume-popover');
+        if (!bar) return;
+        var panel = active.closest('.player-controls__panel');
+        if (panel && !panel.classList.contains('player-controls__volume-popover'))
+            return;
+        var video = activeVideo();
+        if (!video || video.tagName !== 'VIDEO' || video.paused) return;
+        if (!ensureFocusable(video)) return;
+        setFocus(video, { silent: true });
+        // Its timer starts anew once the slider has closed.
+        setTimeout(function () {
+            if (document.activeElement === video) revealPlayerControls(video);
+        }, 400);
+    }
+
     // ------------------------------------------------------------ key input
     var keyPresses = 0;
     function onKeyDown(event) {
+        clearTimeout(barTimer);
+        barTimer = setTimeout(leaveIdleBar, BAR_IDLE_MS);
         if (!DIR[event.key]) keyPresses++; // arrows only move focus; OK/Back are choices
         if (event.defaultPrevented && !event.__tvshell) return;
         var dir = DIR[event.key];
@@ -1867,6 +1909,11 @@
             }
             heldArrow = event.key;
             lastArrowAt = now;
+            if (!desktopLayout && focusWaitNotice(active, event.key)) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                return;
+            }
             // The desktop couch mode leaves Up/Down to the player's volume (see passThroughArrow):
             // only the TV shell zaps channels with them.
             if (
@@ -1942,6 +1989,11 @@
             return;
         }
         if (event.key === 'Enter') {
+            if (!desktopLayout && focusWaitNotice(active, 'Enter')) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                return;
+            }
             if (
                 document.fullscreenElement &&
                 (!active ||
@@ -2650,6 +2702,27 @@
             return false;
         native('openYoutube', videoId);
         return true;
+    };
+
+    /** Focus on the channel that plays; OK there opens it in full again. */
+    api.focusPlaying = function () {
+        var at = playingRows();
+        var row = at && rowMain(at.rows[at.index]);
+        if (row) setFocus(row, { silent: true });
+    };
+
+    /** The native player closed for another channel: tune it here, and the app opens that one natively. */
+    api.zapLive = function (dir) {
+        function tell(stay) {
+            window.dispatchEvent(
+                new CustomEvent('iptvnator:android-live-zap', {
+                    detail: { stay: stay },
+                })
+            );
+        }
+        tell(false);
+        // At the end of the list the same channel goes on.
+        if (!zapChannel(dir)) tell(true);
     };
 
     /** Another app has taken the stream: the page can only record that now. */

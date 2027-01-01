@@ -80,6 +80,65 @@ describe('silent playback on the TV', () => {
         vi.useRealTimers();
     });
 
+    it('opens live TV natively for fullscreen and for the channel tuned there', () => {
+        document.documentElement.classList.add('tv-shell');
+        const { open, host, state, resolvedPlayback } = setup(true);
+        const returnToWeb = vi.fn();
+        TestBed.runInInjectionContext(() =>
+            bindAndroidTvAutoPlayback({
+                ...host,
+                recoveryActions: { returnToWeb },
+            })
+        );
+        TestBed.tick();
+        expect(open).not.toHaveBeenCalled();
+        const exit = vi.fn(async () => undefined);
+        Object.assign(document, { exitFullscreen: exit });
+        Object.defineProperty(document, 'fullscreenElement', {
+            configurable: true,
+            value: host.fullscreenSurface,
+        });
+        document.dispatchEvent(new Event('fullscreenchange'));
+        expect(open).toHaveBeenCalledTimes(1);
+        expect(exit).toHaveBeenCalledTimes(1);
+
+        const zap = (stay: boolean) =>
+            window.dispatchEvent(
+                new CustomEvent('iptvnator:android-live-zap', {
+                    detail: { stay },
+                })
+            );
+        zap(false);
+        TestBed.tick();
+        expect(open).toHaveBeenCalledTimes(1);
+        resolvedPlayback.set(playback('http://tv.example/2.ts'));
+        TestBed.tick();
+        expect(open).toHaveBeenCalledTimes(2);
+        // Chosen in the page later on: a preview again.
+        resolvedPlayback.set(playback('http://tv.example/3.ts'));
+        TestBed.tick();
+        expect(open).toHaveBeenCalledTimes(2);
+        zap(true);
+        expect(open).toHaveBeenCalledTimes(3);
+
+        // Back without another channel: the preview goes on by itself.
+        vi.useFakeTimers();
+        state.suspended.set(true);
+        TestBed.tick();
+        vi.advanceTimersByTime(1000);
+        expect(returnToWeb).toHaveBeenCalledTimes(1);
+        state.suspended.set(false);
+        vi.useRealTimers();
+
+        // What the native player cannot play stays in the page.
+        state.failed.set(true);
+        TestBed.tick();
+        document.dispatchEvent(new Event('fullscreenchange'));
+        expect(open).toHaveBeenCalledTimes(3);
+        Reflect.deleteProperty(document, 'fullscreenElement');
+        document.documentElement.classList.remove('tv-shell');
+    });
+
     it('keeps the choice of players open after a failure, and live TV in the page', () => {
         vi.useFakeTimers();
         const film = setup(false);

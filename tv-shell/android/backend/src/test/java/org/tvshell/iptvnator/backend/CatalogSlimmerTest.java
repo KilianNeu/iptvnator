@@ -50,6 +50,54 @@ public class CatalogSlimmerTest {
         }
     }
 
+    /** Only the wanted groups are requested; a provider that cannot do that still gives the same list. */
+    public void testWantedGroupsOnly() throws Exception {
+        final String[] rows = {
+            "{\"num\":1,\"stream_id\":1,\"category_id\":\"1\",\"category_ids\":[1,2]}",
+            "{\"num\":2,\"stream_id\":2,\"category_id\":\"2\"}",
+            "{\"num\":3,\"stream_id\":3,\"category_id\":\"3\"}",
+            "{\"num\":4,\"stream_id\":4,\"category_id\":\"3\"}"};
+        final java.util.List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/", exchange -> {
+            String query = exchange.getRequestURI().getQuery();
+            String path = exchange.getRequestURI().getPath();
+            java.util.regex.Matcher group = java.util.regex.Pattern.compile("category_id=(\\d+)").matcher(query);
+            String id = group.find() ? group.group(1) : "all";
+            asked.add(id + (query.contains("onlyCategories") ? "!" : ""));
+            StringBuilder out = new StringBuilder();
+            for (String row : rows) {
+                boolean member = row.contains("category_id\":\"" + id) || ("2".equals(id) && row.contains("[1,2]"));
+                if ("all".equals(id) || path.startsWith("/deaf") || member) out.append(out.length() == 0 ? "" : ",").append(row);
+            }
+            boolean refuse = path.startsWith("/refuses") && !"all".equals(id);
+            byte[] body = ("9".equals(id) && !path.startsWith("/deaf") ? "" : "[" + out + "]").getBytes("UTF-8");
+            exchange.sendResponseHeaders(refuse ? 503 : 200, body.length == 0 ? -1 : body.length);
+            if (body.length > 0) exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String base = "http://127.0.0.1:" + server.getAddress().getPort();
+            String[][] cases = {{"/good", "1,2,9"}, {"/deaf", "1"}, {"/refuses", "1,all"}};
+            for (String[] test : cases) {
+                for (String action : new String[] {"get_vod_streams", "get_live_streams"}) {
+                    asked.clear();
+                    WebBackend backend = new WebBackend(new HttpFetcher(), "/api");
+                    String target = WebBackendTest.register(backend, base + test[0]);
+                    WebBackend.Response r = backend.handle("GET", "/xtream", WebBackendTest.query("targetId", target,
+                        "action", action, "onlyCategories", "1,2,9"), null);
+                    String list = "get_live_streams".equals(action) ? rows[0] + "," + rows[1]
+                        : "{\"stream_id\":1,\"category_id\":\"1\"},{\"stream_id\":2,\"category_id\":\"2\"}";
+                    assertEquals(test[0] + action, "{\"action\":\"" + action + "\",\"payload\":[" + list + "]}", r.bodyText());
+                    assertEquals(test[0] + " requests", test[1], String.join(",", asked));
+                }
+            }
+        } finally {
+            server.stop(0);
+        }
+    }
+
     /** End to end over HTTP: a list larger than the whole-body cap arrives, plain and gzipped. */
     public void testCatalogLargerThanTheBodyCap() throws Exception {
         final StringBuilder plot = new StringBuilder();

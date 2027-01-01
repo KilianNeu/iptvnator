@@ -147,7 +147,11 @@ export class PlayerControlsComponent implements OnDestroy {
         flash: (icon, label) => this.feedback.flash(icon, label),
         mutedLabel: () => this.translate.instant('EMBEDDED_MPV.PLAYER.MUTED'),
         openPopover: () => this.menus.open('volume'),
-        closePopover: () => this.menus.close('volume'),
+        closePopover: () => {
+            this.menus.close('volume');
+            // It held the bar; nothing else starts the timer again.
+            this.visibility.scheduleHide();
+        },
     });
     private readonly surface = new ControlsSurface(
         {

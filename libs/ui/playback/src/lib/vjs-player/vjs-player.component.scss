@@ -85,6 +85,11 @@
     }
 }
 
+/* Below the title and the menu of players, which the remote reaches from here. */
+.tv-shell .vjs-hls-wait {
+    top: 76px;
+}
+
 /* Hide the captions settings item from the captions menu. */
 .hide-captions {
     .vjs-texttrack-settings,

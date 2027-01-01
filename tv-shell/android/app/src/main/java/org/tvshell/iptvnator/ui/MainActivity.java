@@ -1012,6 +1012,8 @@ public class MainActivity extends ComponentActivity {
             + ",failed:" + result.getBooleanExtra("failed", false) + "}";
         js("window.dispatchEvent(new CustomEvent('iptvnator:android-playback-result',{detail:{id:"
             + JSONObject.quote(id) + ",result:" + data + "}}))");
+        String zap = result == null ? null : result.getStringExtra("zap");
+        if (zap != null) js("window.__tvShell&&window.__tvShell.zapLive&&window.__tvShell.zapLive(" + JSONObject.quote(zap) + ")");
     }
 
     private void deliverNativePlaybackResult() {

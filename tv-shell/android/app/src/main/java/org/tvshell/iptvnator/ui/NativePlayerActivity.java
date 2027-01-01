@@ -57,6 +57,8 @@ import okhttp3.OkHttpClient;
 public final class NativePlayerActivity extends Activity {
     private static WeakReference<NativePlayerActivity> current = new WeakReference<>(null);
     private static String checkpointId;
+    private static final long LIVE_STALL_MS = 12_000;
+    private static final int LIVE_RECONNECTS = 8;
     private static Intent pausedCheckpoint;
     private ExoPlayer player;
     private MediaSession mediaSession;
@@ -81,6 +83,9 @@ public final class NativePlayerActivity extends Activity {
     private int connectionRetries;
     private long lastConnectionRetry;
     private String externalUrl;
+    /** The remote asked for the next ("down") or previous ("up") channel. */
+    private String zap;
+    private boolean controlsAsked;
     private boolean ended;
     private boolean started;
     private boolean positionVerified;
@@ -94,6 +99,10 @@ public final class NativePlayerActivity extends Activity {
     private TrackSelectionParameters trackPreferences;
     private String requestId;
     private final Handler checkpointHandler = new Handler(Looper.getMainLooper());
+    /** A channel whose data stopped without an error: a new connection usually brings it back. */
+    private final Runnable liveStalled = () -> {
+        if (player != null && player.getPlayWhenReady() && player.getPlaybackState() == Player.STATE_BUFFERING) reconnectLive();
+    };
     private final Runnable cacheCheckpoint = new Runnable() {
         @Override
         public void run() {
@@ -253,6 +262,15 @@ public final class NativePlayerActivity extends Activity {
                     canSnapshotCurrentPlayer = !preserveSavedPosition;
                     positionVerified |= canSnapshotCurrentPlayer;
                 }
+                checkpointHandler.removeCallbacks(liveStalled);
+                if (live && temporaryEntry == null) {
+                    if (state == Player.STATE_BUFFERING) checkpointHandler.postDelayed(liveStalled, LIVE_STALL_MS);
+                    // A channel has no end: the provider has closed the connection.
+                    if (state == Player.STATE_ENDED && !isFinishing()) {
+                        reconnectLive();
+                        return;
+                    }
+                }
                 if (state == Player.STATE_ENDED && player.getPlaybackState() == Player.STATE_ENDED
                     && !isFinishing()) {
                     ended = true;
@@ -263,6 +281,13 @@ public final class NativePlayerActivity extends Activity {
             @Override
             public void onPlayerError(PlaybackException error) {
                 if (handedOver) return;
+                checkpointHandler.removeCallbacks(liveStalled);
+                if (live && entry == null && !isFinishing() && started
+                    && (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW || NativePlaybackFailure.worthRetrying(error))
+                    && connectionRetries < LIVE_RECONNECTS) {
+                    reconnectLive();
+                    return;
+                }
                 if (!hls && !isFinishing() && error.getCause() instanceof UnrecognizedInputFormatException) {
                     // A manifest may be served behind an extensionless URL or a redirect.
                     HttpUrl manifest = entry == null ? stream : entry.prepareHlsManifest();
@@ -381,6 +406,24 @@ public final class NativePlayerActivity extends Activity {
         initialSeek = live ? 0 : position;
         player.setMediaItem(media.build());
         player.prepare();
+    }
+
+    private void reconnectLive() {
+        if (player == null || handedOver || failed || isFinishing()) return;
+        if (connectionRetries >= LIVE_RECONNECTS) {
+            failureDetail = NativePlaybackFailure.describe(player.getPlayerError(), player.getCurrentTracks());
+            handOver();
+            return;
+        }
+        connectionRetries++;
+        lastConnectionRetry = SystemClock.elapsedRealtime();
+        // Lets go of the old connection first: many accounts have only one.
+        player.stop();
+        checkpointHandler.postDelayed(() -> {
+            if (player == null || handedOver || isFinishing()) return;
+            player.seekToDefaultPosition();
+            player.prepare();
+        }, Math.min(1000L * connectionRetries, 5000L));
     }
 
     private void applyInitialSeek() {
@@ -518,6 +561,7 @@ public final class NativePlayerActivity extends Activity {
     @Override
     protected void onPause() {
         checkpointHandler.removeCallbacks(cacheCheckpoint);
+        checkpointHandler.removeCallbacks(liveStalled);
         releaseMediaSession();
         if (player != null) {
             autoplay = player.getPlayWhenReady();
@@ -571,10 +615,30 @@ public final class NativePlayerActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (zapChannel(event)) return true;
         if (vlc != null && vlc.handleKeyEvent(event)) return true;
         if (view != null && findViewById(R.id.native_controls).hasFocus()) view.showController();
         if (controls != null && controls.handleKeyEvent(event)) return true;
         return handleExitKey(event) || super.dispatchKeyEvent(event);
+    }
+
+    /** Up and Down change the channel on a TV, unless the viewer has called up the controls. */
+    private boolean zapChannel(KeyEvent event) {
+        if (!live || failed || isFinishing() || !Prefs.isTvDevice(this)) return false;
+        int key = event.getKeyCode();
+        boolean channelKey = key == KeyEvent.KEYCODE_CHANNEL_UP || key == KeyEvent.KEYCODE_CHANNEL_DOWN;
+        if (!channelKey && key != KeyEvent.KEYCODE_DPAD_UP && key != KeyEvent.KEYCODE_DPAD_DOWN) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) controlsAsked = true;
+            return false;
+        }
+        int bar = vlc != null ? R.id.vlc_controls : R.id.native_controls;
+        if (!channelKey && controlsAsked && findViewById(bar).getVisibility() == View.VISIBLE) return false;
+        controlsAsked = false;
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+            zap = key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_CHANNEL_DOWN ? "up" : "down";
+            finish();
+        }
+        return true;
     }
 
     private boolean handleExitKey(KeyEvent event) {
@@ -652,7 +716,7 @@ public final class NativePlayerActivity extends Activity {
             .putExtra("duration", savePosition ? duration : 0)
             .putExtra("played", playedMs()).putExtra("started", started)
             .putExtra("ended", completed || (live && ended)).putExtra("failed", failed)
-            .putExtra("externalUrl", externalUrl);
+            .putExtra("externalUrl", externalUrl).putExtra("zap", zap);
     }
 
     private long playedMs() {

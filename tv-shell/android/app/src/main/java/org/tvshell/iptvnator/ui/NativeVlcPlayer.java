@@ -41,12 +41,17 @@ final class NativeVlcPlayer {
     private static final long HIDE_AFTER_MS = 4_000;
     /** A stream that shows nothing by then is not going to. */
     private static final long START_TIMEOUT_MS = 40_000;
+    private static final int MAX_RECONNECTS = 5;
     private static final long BACK_MS = 15_000;
     private static final long FORWARD_MS = 30_000;
 
     private final Activity activity;
     private final Listener listener;
     private final boolean live;
+    private String url;
+    private Bundle headers;
+    private int reconnects;
+    private long lastReconnect;
     private final boolean captions;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final View controls;
@@ -141,6 +146,15 @@ final class NativeVlcPlayer {
         player = new MediaPlayer(vlc);
         player.setEventListener(this::onEvent);
         player.attachViews((VLCVideoLayout) activity.findViewById(R.id.vlc_video), null, true, false);
+        this.url = url;
+        this.headers = headers;
+        openMedia();
+        player.setVolume(Math.round(volume * 100));
+        player.play();
+        handler.postDelayed(giveUp, START_TIMEOUT_MS);
+    }
+
+    private void openMedia() {
         Media media = new Media(vlc, Uri.parse(url));
         media.setHWDecoderEnabled(true, false);
         media.addOption(":network-caching=3000");
@@ -157,9 +171,26 @@ final class NativeVlcPlayer {
         }
         player.setMedia(media);
         media.release();
-        player.setVolume(Math.round(volume * 100));
-        player.play();
-        handler.postDelayed(giveUp, START_TIMEOUT_MS);
+    }
+
+    /** VLC takes a lost connection for the end. A channel has none, and a film's is known. */
+    private boolean endedEarly() {
+        return started && (live || (duration > 0 && position < duration - 60_000));
+    }
+
+    private void reconnect() {
+        if (SystemClock.elapsedRealtime() - lastReconnect > 60_000) reconnects = 0;
+        if (++reconnects > MAX_RECONNECTS) {
+            fail();
+            return;
+        }
+        lastReconnect = SystemClock.elapsedRealtime();
+        waiting.setVisibility(View.VISIBLE);
+        handler.postDelayed(() -> {
+            if (closed || player == null) return;
+            openMedia();
+            player.play();
+        }, 1500L * reconnects);
     }
 
     private void onEvent(MediaPlayer.Event event) {
@@ -188,7 +219,8 @@ final class NativeVlcPlayer {
             case MediaPlayer.Event.EndReached:
                 countPlayed();
                 // VLC reports a stream that never delivered anything as finished, too.
-                if (started) listener.onEnded();
+                if (endedEarly()) reconnect();
+                else if (started) listener.onEnded();
                 else fail();
                 break;
             case MediaPlayer.Event.EncounteredError:
@@ -200,6 +232,7 @@ final class NativeVlcPlayer {
     }
 
     private void onTime(long now) {
+        if (now > 0) waiting.setVisibility(View.GONE);
         if (!started && now > 0) {
             started = true;
             handler.removeCallbacks(giveUp);

@@ -2,11 +2,15 @@ import { signal } from '@angular/core';
 import type { VideoPlayerSource } from './vjs-player.types';
 
 export const HLS_WAIT_NOTICE_MS = 15_000;
+/** With a remote nobody should have to ask for it: after the notice the shell retries by itself. */
+export const SHELL_RETRY_MS = 8_000;
 
 /** A nonterminal notice: VHS keeps its own retries and can recover unaided. */
 export class VjsHlsWaitState {
     readonly visible = signal(false);
     private detach: (() => void) | null = null;
+
+    constructor(private readonly retry?: () => void) {}
 
     bind(video: HTMLVideoElement, source: VideoPlayerSource | null): void {
         this.clear();
@@ -42,6 +46,8 @@ export class VjsHlsWaitState {
                     video.readyState < 3
                 ) {
                     this.visible.set(true);
+                    if ('__tvShell' in globalThis && this.retry)
+                        timer = setTimeout(this.retry, SHELL_RETRY_MS);
                 }
             }, HLS_WAIT_NOTICE_MS);
         };

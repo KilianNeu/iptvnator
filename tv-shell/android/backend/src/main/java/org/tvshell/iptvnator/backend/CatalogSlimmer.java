@@ -29,9 +29,11 @@ final class CatalogSlimmer {
     private final char[] buffer = new char[16 * 1024];
     private int pos;
     private int count;
+    private final CatalogGroups groups;
 
-    private CatalogSlimmer(Reader in) {
+    private CatalogSlimmer(Reader in, CatalogGroups groups) {
         this.in = in;
+        this.groups = groups;
     }
 
     /**
@@ -39,7 +41,12 @@ final class CatalogSlimmer {
      * error object, an empty body) is returned as text instead, and {@code out} is untouched.
      */
     static String slim(Reader in, Utf8Sink out, long limit) throws IOException {
-        return new CatalogSlimmer(in).run(out, limit);
+        return slim(in, out, limit, null);
+    }
+
+    /** With {@code groups} only their rows, and without the array's brackets: answers follow each other. */
+    static String slim(Reader in, Utf8Sink out, long limit, CatalogGroups groups) throws IOException {
+        return new CatalogSlimmer(in, groups).run(out, limit);
     }
 
     private String run(Utf8Sink out, long limit) throws IOException {
@@ -47,9 +54,9 @@ final class CatalogSlimmer {
         if (c == '\uFEFF') c = next();
         while (isSpace(c)) c = next();
         if (c != '[') return rest(c, limit);
-        out.append('[');
         StringBuilder row = new StringBuilder(2048);
-        boolean first = true;
+        if (groups == null) out.append('[');
+        boolean first = groups == null || groups.first;
         while (true) {
             c = next();
             if (c == ',' || isSpace(c)) continue;
@@ -61,10 +68,12 @@ final class CatalogSlimmer {
             if (slim == null) continue;
             if (!first) out.append(',');
             first = false;
-            Json.write(slim, out);
+            if (groups != null) groups.first = false;
+            if (groups != null && groups.wholeRows) out.append(row);
+            else Json.write(slim, out);
             if (out.length() > limit) throw new HttpFetcher.TooLargeException();
         }
-        out.append(']');
+        if (groups == null) out.append(']');
         // To the end of the stream, so a truncated gzip body is still noticed.
         while (next() != -1) pos = count;
         return null;
@@ -94,12 +103,16 @@ final class CatalogSlimmer {
 
     /** Null for a row that is not valid JSON: one broken title does not cost the whole catalogue. */
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> slimRow(String text) {
+    private Map<String, Object> slimRow(String text) {
         Map<String, Object> row;
         try {
             row = (Map<String, Object>) Json.parse(text);
         } catch (RuntimeException e) {
             return null;
+        }
+        if (groups != null) {
+            if (!groups.accepts(row)) return null;
+            if (groups.wholeRows) return row;
         }
         Iterator<Map.Entry<String, Object>> entries = row.entrySet().iterator();
         while (entries.hasNext()) {
